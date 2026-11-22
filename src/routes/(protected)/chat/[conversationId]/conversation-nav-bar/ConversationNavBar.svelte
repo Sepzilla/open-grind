@@ -2,12 +2,16 @@
 	import ArrowLeftIcon from "phosphor-svelte/lib/ArrowLeftIcon";
 
 	import BackLink from "#lib/components/navigation/BackLink.svelte";
+	import DisplayName from "#lib/components/profile/DisplayName.svelte";
 	import ProgressiveBlur from "#lib/components/shared/ProgressiveBlur.svelte";
 	import { Skeleton } from "#lib/components/ui/skeleton/index.ts";
 	import { t } from "#lib/i18n/index.ts";
 	import { topChrome } from "#lib/util/screen-chrome.svelte.ts";
 	import { getConversationState } from "../conversation-state.svelte";
 	import ConversationNavBarProfile from "./ConversationNavBarProfile.svelte";
+
+	let { blockedProfileName }: { blockedProfileName: string | null } =
+		$props();
 
 	const conversationState = $derived(getConversationState()());
 </script>
@@ -28,7 +32,12 @@
 	>
 		<ArrowLeftIcon size={32} />
 	</BackLink>
-	{#if conversationState.profile !== null}
+	{#if blockedProfileName !== null}
+		<DisplayName
+			name={blockedProfileName}
+			class="flex-1 ps-2 font-semibold"
+		/>
+	{:else if conversationState.profile !== null}
 		<ConversationNavBarProfile profile={conversationState.profile} />
 	{:else if conversationState.error}
 		<span class="flex-1">{t("chat.conversation.errors.loadFailed")}</span>

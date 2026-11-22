@@ -21,10 +21,11 @@
 	const filters = $derived(gridState.filters.current);
 	const { ageEnabled, positionEnabled } = $derived(filters);
 	const sheetOnlyFiltersSent = $derived(
-		sentFilterKeysWithoutQuickFilter({
-			filters,
-			genderFilterFlag: genderFilterFlag(),
-		}).length > 0,
+		gridState.ethnicityFilterActive ||
+			sentFilterKeysWithoutQuickFilter({
+				filters,
+				genderFilterFlag: genderFilterFlag(),
+			}).length > 0,
 	);
 </script>
 

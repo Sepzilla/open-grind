@@ -223,6 +223,48 @@ async fn serve_by<R: Runtime>(
 	}
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn save_viewer_photo(
+	app: AppHandle,
+	path: String,
+) -> Result<(), crate::error::AppError> {
+	use tauri_plugin_android_fs::AndroidFsExt;
+
+	use crate::error::MediaError;
+
+	let target = decode_target(&path)
+		.filter(|target| matches!(target.fetcher, MediaFetcher::ImageLoader))
+		.ok_or(MediaError::NotAPhoto)?;
+	let bytes = read_photo(&app, &target.url)
+		.await
+		.ok_or(MediaError::PhotoUnloadable)?;
+	let format =
+		image::guess_format(&bytes).map_err(|_| MediaError::NotAPhoto)?;
+	let extension = format
+		.extensions_str()
+		.first()
+		.ok_or(MediaError::NotAPhoto)?;
+	let name = format!("Open Grind photo.{extension}");
+	let fs = app.android_fs_async();
+	let file_error = |error: tauri_plugin_android_fs::Error| MediaError::Io {
+		detail: error.to_string(),
+	};
+	let Some(uri) = fs
+		.file_picker()
+		.save_file(None, name, Some(format.to_mime_type()), true)
+		.await
+		.map_err(file_error)?
+	else {
+		return Ok(());
+	};
+	if let Err(error) = fs.write(&uri, bytes).await {
+		let _ = fs.remove_file(&uri).await;
+		return Err(file_error(error).into());
+	}
+	Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 	use std::sync::OnceLock;

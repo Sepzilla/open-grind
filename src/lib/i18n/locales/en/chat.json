@@ -53,7 +53,7 @@
 			"refreshFailed": "Couldn’t refresh messages",
 			"loadMoreFailed": "Couldn’t load more messages"
 		},
-		"unavailable": "Conversation is no longer available"
+		"blocked": "You’re blocked"
 	},
 	"messages": {
 		"errors": {

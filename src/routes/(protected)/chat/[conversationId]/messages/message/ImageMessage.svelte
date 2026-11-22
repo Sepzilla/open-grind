@@ -35,7 +35,7 @@
 	$effect(() => {
 		const gallery = media.el;
 		if (!gallery) return;
-		return attachGalleryLightbox({ gallery });
+		return attachGalleryLightbox({ gallery, saveImage: true });
 	});
 </script>
 

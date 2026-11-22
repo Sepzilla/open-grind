@@ -22,7 +22,10 @@ export class PersistedFiltersState<Key extends FiltersKey> {
 	readonly #key: Key;
 	readonly #defaults: Filters<Key>;
 	readonly #labels: { load: PlainMessageKey; save: PlainMessageKey };
-	readonly #onQueryChange: () => void;
+	readonly #onQueryChange: (
+		previous: Filters<Key>,
+		next: Filters<Key>,
+	) => void;
 	#epoch = accountEpoch();
 
 	constructor({
@@ -34,7 +37,7 @@ export class PersistedFiltersState<Key extends FiltersKey> {
 		key: Key;
 		defaults: Filters<Key>;
 		labels: { load: PlainMessageKey; save: PlainMessageKey };
-		onQueryChange: () => void;
+		onQueryChange: (previous: Filters<Key>, next: Filters<Key>) => void;
 	}) {
 		this.#key = key;
 		this.#defaults = defaults;
@@ -52,11 +55,12 @@ export class PersistedFiltersState<Key extends FiltersKey> {
 	}
 
 	set(filters: Partial<Filters<Key>>) {
-		const newValue = { ...this.snapshot(), ...filters };
+		const previous = this.snapshot();
+		const newValue = { ...previous, ...filters };
 		if (deepEqual(this.value, newValue)) return;
 		this.value = newValue;
 		void this.save();
-		this.#onQueryChange();
+		this.#onQueryChange(previous, newValue);
 	}
 
 	resetFilters() {

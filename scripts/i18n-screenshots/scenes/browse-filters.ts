@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { runPaletteCommand } from "../../../e2e/support/app";
+import { showsLoading } from "../settle";
 import type { Scene } from ".";
 import { openAllFilters } from "./browse";
 import { showGrid } from "./browse-states";
@@ -137,6 +138,67 @@ export const bodyFilters: Scene = {
 		},
 	],
 };
+
+async function applyEthnicityFilter(page: Page): Promise<void> {
+	await showGrid(page);
+	await openAllFilters(page);
+	await press(filtersCheckbox({ page, name: "Ethnicity" }));
+	const drawer = page.locator(FILTERS);
+	await press(drawer.getByRole("button", { name: "Asian", exact: true }));
+	await press(drawer.getByRole("button", { name: "Apply" }));
+}
+
+const profileLookup = { pattern: "^/v7/profiles/[0-9]+$" };
+
+export const ethnicityFilters: Scene[] = [
+	{
+		platform: "phone",
+		demo: { restFaults: [{ path: profileLookup, pending: true }] },
+		views: [
+			{
+				id: "browse/filters/ethnicity/checking",
+				drive: async (page) => {
+					showsLoading(page);
+					await applyEthnicityFilter(page);
+					await page
+						.getByText("Checking profile ethnicities…")
+						.waitFor();
+				},
+			},
+		],
+	},
+	{
+		platform: "phone",
+		demo: { restFaults: [{ path: profileLookup, error: CONNECT_FAILED }] },
+		views: [
+			{
+				id: "browse/filters/ethnicity/check-failed",
+				drive: async (page) => {
+					await applyEthnicityFilter(page);
+					await page
+						.getByText("Couldn’t check some profile ethnicities.")
+						.waitFor();
+				},
+			},
+		],
+	},
+	{
+		platform: "phone",
+		views: [
+			{
+				id: "browse/filters/ethnicity/load-more",
+				drive: async (page) => {
+					await applyEthnicityFilter(page);
+					const more = page.getByRole("button", {
+						name: "Check more profiles",
+					});
+					await more.waitFor();
+					await more.scrollIntoViewIfNeeded();
+				},
+			},
+		],
+	},
+];
 
 export const tagFilters: Scene = {
 	platform: "phone",

@@ -12,6 +12,7 @@ import {
 } from ".";
 import { fullImageSizeInTime, knownFullImageSize } from "./full-size";
 import { applyPhotoSwipeRoundedCrops } from "./rounded-crop";
+import { applyPhotoSwipeSaveImage } from "./save-image";
 import { applyPhotoSwipeLoadedSize } from "./sizing";
 import { applyPhotoSwipeThumbRadii } from "./thumb-radius";
 
@@ -108,10 +109,12 @@ export function attachGalleryLightbox({
 	gallery,
 	thumbScale = 1,
 	croppedThumbs = false,
+	saveImage = false,
 }: {
 	gallery: HTMLElement;
 	thumbScale?: number;
 	croppedThumbs?: boolean;
+	saveImage?: boolean;
 }): () => void {
 	let disposed = false;
 	let lightbox: PhotoSwipeLightbox | undefined;
@@ -129,6 +132,7 @@ export function attachGalleryLightbox({
 				zoomSVG: ZOOM_SVG,
 			});
 			configure({ lightbox, gallery, thumbScale, croppedThumbs });
+			if (saveImage) applyPhotoSwipeSaveImage({ lightbox });
 			lightbox.init();
 		})
 		.catch((error) => console.error(error));

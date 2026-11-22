@@ -18,7 +18,8 @@
 	);
 	const favorites = $derived(sentFilters.some((key) => key === "favorites"));
 	const otherFilters = $derived(
-		sentFilters.some((key) => key !== "favorites"),
+		gridState.ethnicityFilterActive ||
+			sentFilters.some((key) => key !== "favorites"),
 	);
 	const Icon = $derived.by(() => {
 		if (!favorites) return EmptyIcon;

@@ -22,6 +22,7 @@ import {
 	openLightbox,
 } from "#lib/util/photoswipe/index.ts";
 import { applyPhotoSwipeReply } from "#lib/util/photoswipe/reply.ts";
+import { applyPhotoSwipeSaveImage } from "#lib/util/photoswipe/save-image.ts";
 import type { AlbumReplyTarget } from "#lib/model/messaging/messages.ts";
 import { hasNoPlaysLeft, isVideoContent } from "./album";
 import NoPlaysLeftSlide from "./NoPlaysLeftSlide.svelte";
@@ -140,6 +141,7 @@ export function openAlbumLightbox({
 	albumId,
 	albumContentId,
 	slides,
+	saveImages = false,
 	onreply,
 	onreact,
 	signal,
@@ -148,6 +150,7 @@ export function openAlbumLightbox({
 	albumId: number;
 	albumContentId?: number;
 	slides: AlbumSlide[];
+	saveImages?: boolean;
 	onreply?: (reply: { slide: AlbumSlide; text: string }) => void;
 	onreact?: (slide: AlbumSlide) => void;
 	signal: AbortSignal;
@@ -182,6 +185,19 @@ export function openAlbumLightbox({
 			return { src: slide.url, poster: slide.coverUrl };
 		},
 		configure: (lightbox) => {
+			if (saveImages)
+				applyPhotoSwipeSaveImage({
+					lightbox,
+					canSave: (index) => {
+						const slide = slides[index];
+						return (
+							!!slide &&
+							!isVideoContent(slide.contentType) &&
+							(slide.remainingViews === undefined ||
+								slide.remainingViews === -1)
+						);
+					},
+				});
 			if (onreply || onreact)
 				applyPhotoSwipeReply(lightbox, {
 					label: "media.lightbox.reply.a11y.albumItem",

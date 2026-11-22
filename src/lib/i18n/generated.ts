@@ -88,6 +88,9 @@ export interface Messages {
 	"browse.grid.errors.loadMoreFailed": undefined;
 	"browse.grid.errors.loadProfileFailed": undefined;
 	"browse.grid.errors.refreshFailed": undefined;
+	"browse.grid.ethnicity.checkFailed": undefined;
+	"browse.grid.ethnicity.checking": undefined;
+	"browse.grid.ethnicity.loadMore": undefined;
 	"browse.grid.searchFilters.errors.loadFailed": undefined;
 	"browse.grid.searchFilters.errors.updateFailed": undefined;
 	"browse.gridFilters.title": undefined;
@@ -262,6 +265,7 @@ export interface Messages {
 	"chat.composer.stickers.tabs.gifs": undefined;
 	"chat.composer.voiceMessage.a11y.record": undefined;
 	"chat.composer.voiceMessage.unimplemented": { issueLink: string };
+	"chat.conversation.blocked": undefined;
 	"chat.conversation.bypassReason.expiringPhotoLimit": undefined;
 	"chat.conversation.bypassReason.unsend": undefined;
 	"chat.conversation.errors.loadFailed": undefined;
@@ -270,7 +274,6 @@ export interface Messages {
 	"chat.conversation.navBar.a11y.back": undefined;
 	"chat.conversation.navBar.a11y.navigation": undefined;
 	"chat.conversation.navBar.distanceUnknown": undefined;
-	"chat.conversation.unavailable": undefined;
 	"chat.conversations.a11y.loadingMore": undefined;
 	"chat.conversations.empty.filteredDescription": undefined;
 	"chat.conversations.empty.title": undefined;
@@ -697,6 +700,7 @@ export interface Messages {
 	"media.grid.a11y.maxSelected": { count: number };
 	"media.lightbox.errors.loadFailed": undefined;
 	"media.lightbox.errors.playFailed": undefined;
+	"media.lightbox.errors.saveFailed": undefined;
 	"media.lightbox.next": undefined;
 	"media.lightbox.previous": undefined;
 	"media.lightbox.reply.a11y.albumItem": undefined;
@@ -704,6 +708,7 @@ export interface Messages {
 	"media.lightbox.reply.a11y.react": undefined;
 	"media.lightbox.reply.a11y.send": undefined;
 	"media.lightbox.reply.placeholder": undefined;
+	"media.lightbox.saveImage": undefined;
 	"media.lightbox.zoom": undefined;
 	"media.matureContent.a11y.show": undefined;
 	"media.matureContent.label": undefined;

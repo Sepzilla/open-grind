@@ -23,6 +23,11 @@
 			"loadProfileFailed": "Couldn’t load profile",
 			"refreshFailed": "Couldn’t refresh profiles"
 		},
+		"ethnicity": {
+			"checking": "Checking profile ethnicities…",
+			"checkFailed": "Couldn’t check some profile ethnicities.",
+			"loadMore": "Check more profiles"
+		},
 		"searchFilters": {
 			"errors": {
 				"loadFailed": "Couldn’t load filters",

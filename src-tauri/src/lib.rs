@@ -309,6 +309,8 @@ pub fn run() {
             api::rest::request,
             api::rest::fetch_external,
             media::media_failure,
+            #[cfg(target_os = "android")]
+            media::save_viewer_photo,
             upload::bytes::upload_media,
             upload::inspect::inspect_media_file,
             upload::preview::preview_media,

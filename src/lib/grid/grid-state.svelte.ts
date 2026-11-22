@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
 import type z from "zod";
 
 import { registerAccountCache } from "#lib/api/account-caches.ts";
@@ -8,18 +9,20 @@ import {
 	refreshFeatureFlags,
 } from "#lib/api/feature-flags-state.svelte.ts";
 import { onProfileViewabilityChange } from "#lib/api/users/profile-viewability.ts";
-import { onProfileEdit } from "#lib/api/users/profiles.ts";
+import { getProfile, onProfileEdit } from "#lib/api/users/profiles.ts";
 import {
 	preferencesSnapshot,
 	setPreferences,
 } from "#lib/app-data/preferences.svelte.ts";
 import { t } from "#lib/i18n/index.ts";
 import { autoLocation } from "#lib/location/auto-location.ts";
+import { FilterEthnicity } from "#lib/model/browse/grid/filters.ts";
 import { showsOnReturn, staysOnline } from "#lib/presence/presence-gate.ts";
 import {
 	pushDeeplinkAhead,
 	untilPushDeeplinkOpened,
 } from "#lib/push/opening-deeplink.ts";
+import { deepEqual } from "#lib/util/deep-equal.ts";
 import { Generation } from "#lib/util/generation.ts";
 import { reconciler } from "#lib/util/reconcile.ts";
 import { SentinelPaging } from "#lib/util/sentinel-paging.svelte.ts";
@@ -38,11 +41,49 @@ import { buildCascadeQuery } from "./grid-query";
 import { GridSearchFiltersState } from "./grid-search-filters-state.svelte";
 
 const PUSH_DEEPLINK_WAIT_MS = 5000;
+const ETHNICITY_LOOKUP_CONCURRENCY = 4;
 
 class GridState {
-	filters = new GridSearchFiltersState({ onQueryChange: () => this.retry() });
+	filters = new GridSearchFiltersState({
+		onQueryChange: (previous, next) => {
+			const withLocalChanges = {
+				...previous,
+				ethnicityEnabled: next.ethnicityEnabled,
+				ethnicities: next.ethnicities,
+			};
+			if (deepEqual(withLocalChanges, next)) this.retryEthnicityChecks();
+			else this.retry();
+		},
+	});
 	items: GridProfile[] = $state.raw([]);
-	readonly profiles: GridProfile[] = $derived(dedupeGridProfiles(this.items));
+	#ethnicities = new SvelteMap<number, number>();
+	#ethnicityGeneration = new Generation();
+	#checkingEthnicities = false;
+	#selectedEthnicities = $derived.by(() => {
+		const { ethnicityEnabled, ethnicities } = this.filters.current;
+		return ethnicityEnabled && ethnicities.length > 0
+			? new Set<number>(ethnicities)
+			: null;
+	});
+	readonly ethnicityFilterActive = $derived(
+		this.#selectedEthnicities !== null,
+	);
+	ethnicityCheckFailed = $state(false);
+	readonly checkingEthnicities = $derived(
+		this.ethnicityFilterActive &&
+			!this.ethnicityCheckFailed &&
+			this.items.some(({ id }) => !this.#ethnicities.has(id)),
+	);
+	readonly profiles: GridProfile[] = $derived.by(() => {
+		const profiles = dedupeGridProfiles(this.items);
+		const selected = this.#selectedEthnicities;
+		return selected === null
+			? profiles
+			: profiles.filter(({ id }) => {
+					const ethnicity = this.#ethnicities.get(id);
+					return ethnicity !== undefined && selected.has(ethnicity);
+				});
+	});
 	nextPage: number | null = $state(0);
 	readonly paging = new SentinelPaging({
 		loadPage: (page) => this.#loadPage(page),
@@ -93,7 +134,12 @@ class GridState {
 		isFavorite: boolean;
 	}): void {
 		patchCachedProfile({ id: profileId, patch: { isFavorite } });
-		if (this.profileById(profileId)?.type !== "rendered") return;
+		if (
+			!this.items.some(
+				(item) => item.id === profileId && item.type === "rendered",
+			)
+		)
+			return;
 		this.items = this.items.map((item) =>
 			item.id === profileId && item.type === "rendered"
 				? { ...item, isFavorite }
@@ -102,8 +148,48 @@ class GridState {
 	}
 
 	removeProfile(profileId: number): void {
-		if (this.indexInProfiles(profileId) === -1) return;
+		if (!this.items.some(({ id }) => id === profileId)) return;
 		this.items = this.items.filter((item) => item.id !== profileId);
+		this.#ethnicities.delete(profileId);
+	}
+
+	retryEthnicityChecks(): void {
+		this.ethnicityCheckFailed = false;
+		void this.#checkEthnicities();
+	}
+
+	async #checkEthnicities(): Promise<void> {
+		if (this.#checkingEthnicities) return;
+		this.#checkingEthnicities = true;
+		try {
+			while (this.checkingEthnicities) {
+				const generation = this.#ethnicityGeneration.current;
+				const ids = [...new Set(this.items.map(({ id }) => id))]
+					.filter((id) => !this.#ethnicities.has(id))
+					.slice(0, ETHNICITY_LOOKUP_CONCURRENCY);
+				await Promise.all(
+					ids.map(async (id) => {
+						const relevant = () =>
+							!this.#ethnicityGeneration.isStale(generation) &&
+							this.items.some((item) => item.id === id);
+						try {
+							const { ethnicity } = await getProfile(id);
+							if (relevant()) {
+								this.#ethnicities.set(
+									id,
+									ethnicity ?? FilterEthnicity.NotSpecified,
+								);
+							}
+						} catch {
+							if (relevant() && this.ethnicityFilterActive)
+								this.ethnicityCheckFailed = true;
+						}
+					}),
+				);
+			}
+		} finally {
+			this.#checkingEthnicities = false;
+		}
 	}
 
 	onStartOver(listener: () => void): () => void {
@@ -204,6 +290,9 @@ class GridState {
 	}
 
 	#reset(): void {
+		this.#ethnicityGeneration.next();
+		this.#ethnicities.clear();
+		this.ethnicityCheckFailed = false;
 		this.items = [];
 		this.nextPage = 0;
 		this.loading = true;
@@ -248,6 +337,7 @@ class GridState {
 			...result.items.filter((item) => !loadedIds.has(item.id)),
 		];
 		this.nextPage = result.nextPage;
+		void this.#checkEthnicities();
 	}
 
 	async resolveProfile(id: number): Promise<void> {
@@ -352,6 +442,13 @@ class GridState {
 					: [];
 			this.#firstPageIds = firstPageIds;
 			this.items = [...result.items, ...laterPages];
+			if (this.#ethnicities.size > 0) {
+				const loadedIds = new Set(this.items.map(({ id }) => id));
+				for (const id of this.#ethnicities.keys()) {
+					if (!loadedIds.has(id)) this.#ethnicities.delete(id);
+				}
+			}
+			void this.#checkEthnicities();
 			if (laterPages.length === 0) this.nextPage = result.nextPage;
 			this.paging.rearm();
 			this.error = null;

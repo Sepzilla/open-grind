@@ -339,7 +339,10 @@
 				{isOut}
 			/>
 		{:else if message.type === "Album" || message.type === "ExpiringAlbum" || message.type === "ExpiringAlbumV2"}
-			<AlbumMessage message={message.body} />
+			<AlbumMessage
+				message={message.body}
+				saveImages={message.type === "Album"}
+			/>
 		{:else if message.type === "AlbumContentReply" || message.type === "AlbumContentReaction"}
 			<AlbumContentMessage message={message.body} />
 		{:else if message.type === "ProfilePhotoReply"}

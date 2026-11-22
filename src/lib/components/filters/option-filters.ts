@@ -2,6 +2,7 @@ import { isTribeOfferedNow } from "#lib/api/feature-flags-state.svelte.ts";
 import {
 	acceptNSFWPics,
 	bodyTypes,
+	ethnicities,
 	healthPractices,
 	lookingFor,
 	meetAt,
@@ -33,6 +34,11 @@ export const optionFilters = {
 		id: "body-type",
 		label: "common.filters.options.bodyType",
 		table: bodyTypes,
+	},
+	ethnicities: {
+		id: "ethnicity",
+		label: "settings.profile.fields.ethnicity",
+		table: ethnicities,
 	},
 	relationshipStatuses: {
 		id: "relationship-status",

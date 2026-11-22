@@ -75,6 +75,8 @@ describe("sentFilterKeysWithoutQuickFilter", () => {
 					tribesImInto: [Tribe.Bear],
 					bodyTypesEnabled: true,
 					bodyTypes: [FilterBodyType.NotSpecified],
+					ethnicityEnabled: true,
+					ethnicities: [1],
 					heightEnabled: true,
 					height: [170, HEIGHT_CM_MAX],
 					weightEnabled: true,

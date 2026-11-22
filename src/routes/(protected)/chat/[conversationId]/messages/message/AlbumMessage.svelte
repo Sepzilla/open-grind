@@ -7,7 +7,10 @@
 	import { MessageMediaState } from "./message-media.svelte";
 	import { singleClick } from "./single-click";
 
-	let { message }: { message: AlbumMessage["body"] } = $props();
+	let {
+		message,
+		saveImages = false,
+	}: { message: AlbumMessage["body"]; saveImages?: boolean } = $props();
 
 	const media = new MessageMediaState();
 	const renewMedia = mediaRenewal();
@@ -35,6 +38,12 @@
 		hasPhoto={message.hasPhoto}
 		hasVideo={message.hasVideo}
 		ourAlbum={album.isOurAlbum}
+		saveImages={saveImages &&
+			message.expiresAt === null &&
+			(message.viewableUntil === null ||
+				message.viewableUntil === undefined) &&
+			(message.expirationType === undefined ||
+				message.expirationType === "INDEFINITE")}
 		class={className}
 		{contentClass}
 		attach={(element) => {

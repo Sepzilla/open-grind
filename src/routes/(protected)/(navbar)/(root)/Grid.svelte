@@ -7,6 +7,7 @@
 
 	import ApiErrorDisplay from "#lib/components/feedback/ApiErrorDisplay.svelte";
 	import PagingSentinel from "#lib/components/shared/PagingSentinel.svelte";
+	import { Button } from "#lib/components/ui/button/index.ts";
 	import { gridState } from "#lib/grid/grid-state.svelte.ts";
 	import { t } from "#lib/i18n/index.ts";
 	import { visibleBand } from "#lib/platform/reveal-keyboard-focus.ts";
@@ -35,7 +36,12 @@
 	let wrapper: HTMLElement | null = null;
 
 	const empty = $derived(gridState.profiles.length === 0);
-	const placeholding = $derived(empty && gridState.loading);
+	const placeholding = $derived(
+		empty && (gridState.loading || gridState.checkingEthnicities),
+	);
+	const hasMore = $derived(
+		gridState.nextPage !== 0 && gridState.nextPage !== null,
+	);
 	const profileIds = $derived(gridState.profiles.map(({ id }) => id));
 	const pendingSkeletons = $derived(
 		gridState.paging.running ? PAGE_SKELETONS : 0,
@@ -178,6 +184,24 @@
 	{@attach roving.container}
 	class="relative flex flex-1 flex-col"
 >
+	{#if gridState.checkingEthnicities}
+		<p role="status" class="px-4 py-2 text-sm text-muted-foreground">
+			{t("browse.grid.ethnicity.checking")}
+		</p>
+	{:else if gridState.ethnicityFilterActive && gridState.ethnicityCheckFailed}
+		<div class="flex flex-wrap items-center gap-2 px-4 py-2">
+			<p role="status" class="text-sm text-muted-foreground">
+				{t("browse.grid.ethnicity.checkFailed")}
+			</p>
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => gridState.retryEthnicityChecks()}
+			>
+				{t("common.actions.retry")}
+			</Button>
+		</div>
+	{/if}
 	{#if empty && !gridState.loading && gridState.error}
 		<div class="flex flex-1 p-4">
 			<ApiErrorDisplay
@@ -186,7 +210,7 @@
 				class="m-auto"
 			/>
 		</div>
-	{:else if empty && !gridState.loading && !gridState.paging.running}
+	{:else if empty && !placeholding && !gridState.paging.running && !(gridState.ethnicityFilterActive && gridState.ethnicityCheckFailed)}
 		<EmptyGrid />
 	{:else}
 		<div
@@ -272,16 +296,28 @@
 				? t("browse.grid.errors.loadMoreFailed")
 				: ""}
 	</div>
-	{#if gridState.nextPage !== 0 && gridState.nextPage !== null}
+	{#if hasMore && !gridState.checkingEthnicities && !(gridState.ethnicityFilterActive && gridState.ethnicityCheckFailed)}
 		{#if gridState.paging.failure}
 			<ApiErrorDisplay
 				error={gridState.paging.failure}
 				onRetry={() => gridState.paging.retry()}
 			/>
 		{/if}
-		<PagingSentinel
-			paging={gridState.paging}
-			class="pointer-events-none absolute inset-x-0 bottom-0 h-px"
-		/>
+		{#if gridState.ethnicityFilterActive}
+			{#if !gridState.paging.failure && !gridState.paging.running}
+				<Button
+					class="mx-auto mb-4"
+					variant="outline"
+					onclick={() => gridState.paging.run()}
+				>
+					{t("browse.grid.ethnicity.loadMore")}
+				</Button>
+			{/if}
+		{:else}
+			<PagingSentinel
+				paging={gridState.paging}
+				class="pointer-events-none absolute inset-x-0 bottom-0 h-px"
+			/>
+		{/if}
 	{/if}
 </div>

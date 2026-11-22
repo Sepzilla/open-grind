@@ -3,8 +3,13 @@
 import { cleanup, render } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ConversationUnavailableError } from "#lib/api/messaging/messages.ts";
+
 const { conversation } = vi.hoisted(() => ({
-	conversation: { profile: null as { name: string } | null },
+	conversation: {
+		profile: null as { name: string } | null,
+		error: null as Error | null,
+	},
 }));
 
 vi.mock("#lib/chat/conversations-context.svelte.ts", () => ({
@@ -16,7 +21,7 @@ vi.mock("./conversation-state.svelte", () => ({
 		readonly ourProfileId: number;
 		readonly profile = conversation.profile;
 		readonly loading = false;
-		readonly error = null;
+		readonly error = conversation.error;
 		readonly replyTo = null;
 		readonly destroyed = false;
 
@@ -58,6 +63,7 @@ beforeEach(() => {
 	runningOn("windows");
 	document.title = "Previous Page";
 	conversation.profile = null;
+	conversation.error = null;
 });
 
 afterEach(() => {
@@ -72,6 +78,15 @@ describe("ConversationScreen window title", () => {
 		openConversation();
 
 		expect(document.title).toBe("Alex — Open Grind");
+	});
+
+	it("replaces the cached peer name when the conversation is blocked", () => {
+		conversation.profile = { name: "Alex" };
+		conversation.error = new ConversationUnavailableError("1:2");
+
+		openConversation();
+
+		expect(document.title).toBe("BLCOK — Open Grind");
 	});
 
 	it.each([

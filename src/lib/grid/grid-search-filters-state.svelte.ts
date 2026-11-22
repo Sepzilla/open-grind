@@ -1,13 +1,24 @@
 import { getTags } from "#lib/api/users/tags.ts";
 import { PersistedFiltersState } from "#lib/app-data/persisted-filters-state.svelte.ts";
-import { defaultFilters, tagCatalog } from "#lib/model/browse/grid/filters.ts";
+import {
+	defaultFilters,
+	type GridSearchFilters,
+	tagCatalog,
+} from "#lib/model/browse/grid/filters.ts";
 import { withDeadline } from "#lib/util/deadline.ts";
 import { deepEqual } from "#lib/util/deep-equal.ts";
 
 const TAG_LOOKUP_DEADLINE_MS = 5_000;
 
 export class GridSearchFiltersState extends PersistedFiltersState<"gridSearchFilters"> {
-	constructor({ onQueryChange }: { onQueryChange: () => void }) {
+	constructor({
+		onQueryChange,
+	}: {
+		onQueryChange: (
+			previous: GridSearchFilters,
+			next: GridSearchFilters,
+		) => void;
+	}) {
 		super({
 			key: "gridSearchFilters",
 			defaults: defaultFilters,

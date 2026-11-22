@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from "svelte";
 
+	import { ConversationUnavailableError } from "#lib/api/messaging/messages.ts";
 	import { getConversations } from "#lib/chat/conversations-context.svelte.ts";
 	import PageTitle from "#lib/components/shared/PageTitle.svelte";
 	import * as Card from "#lib/components/ui/card/index.ts";
@@ -68,16 +69,22 @@
 
 	setConversationState(() => conversationState);
 
+	const blockedProfileName = $derived(
+		conversationState.error instanceof ConversationUnavailableError
+			? "BLCOK"
+			: null,
+	);
 	let composerHeight = $state(0);
 </script>
 
 {#if !leaving}
 	<PageTitle
-		page={conversationState.profile?.name ||
-			t("chat.conversation.navBar.a11y.navigation")}
+		page={blockedProfileName ??
+			(conversationState.profile?.name ||
+				t("chat.conversation.navBar.a11y.navigation"))}
 	/>
 {/if}
-<ChatNavBar />
+<ChatNavBar {blockedProfileName} />
 <Card.Content
 	class="relative flex min-h-0 flex-1 flex-col p-0"
 	{@attach followSoftKeyboard}

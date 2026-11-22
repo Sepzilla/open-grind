@@ -9,8 +9,8 @@
 </script>
 
 {#if error instanceof ConversationUnavailableError}
-	<p class="m-auto text-center text-sm text-muted-foreground">
-		{t("chat.conversation.unavailable")}
+	<p role="status" class="m-auto text-center text-sm text-muted-foreground">
+		{t("chat.conversation.blocked")}
 	</p>
 {:else}
 	<ApiErrorDisplay

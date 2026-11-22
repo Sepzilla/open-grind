@@ -105,6 +105,11 @@
 		bind:checked={filters.bodyTypesEnabled}
 		bind:value={filters.bodyTypes}
 	/>
+	<OptionFilter
+		filter={optionFilters.ethnicities}
+		bind:checked={filters.ethnicityEnabled}
+		bind:value={filters.ethnicities}
+	/>
 	<HeightFilter
 		bind:checked={filters.heightEnabled}
 		bind:value={filters.height}

@@ -40,6 +40,7 @@ import {
 import { chooseLocation, grid } from "./browse";
 import {
 	bodyFilters,
+	ethnicityFilters,
 	quickFilters,
 	tagFilters,
 	tagSearchTruncated,
@@ -523,6 +524,7 @@ export const scenes: Scene[] = [
 	gridProfileFailure,
 	gridPreferencesUnreadable,
 	bodyFilters,
+	...ethnicityFilters,
 	tagFilters,
 	tagSearchTruncated,
 	tagsLoadFailure,

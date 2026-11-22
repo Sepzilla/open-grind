@@ -1,5 +1,9 @@
 import z from "zod";
 
+import {
+	accountEpoch,
+	isAccountEpochCurrent,
+} from "#lib/api/account-caches.ts";
 import { ApiError } from "#lib/api/api-error.ts";
 import { getBlockedUsers } from "#lib/api/browse/blocks.ts";
 import { getHiddenUsers } from "#lib/api/browse/hides.ts";
@@ -154,8 +158,10 @@ async function fetchProfile(profileId: number): Promise<Profile> {
 const profiles = new FetchCache(fetchProfile, { ttlMs: 60_000 });
 
 export function getProfile(profileId: number): Promise<Profile> {
+	const epoch = accountEpoch();
 	return profiles.fetch(profileId).catch((error: unknown) => {
-		if (isUnviewableProfileError(error)) markProfileUnviewable(profileId);
+		if (isAccountEpochCurrent(epoch) && isUnviewableProfileError(error))
+			markProfileUnviewable(profileId);
 		throw error;
 	});
 }

@@ -6,6 +6,7 @@ import { type Gender, primaryGenderRank } from "#lib/model/users/genders.ts";
 import {
 	AcceptNSFWPics,
 	BodyType,
+	Ethnicity,
 	HealthPractice,
 	LookingFor,
 	MeetAt,
@@ -230,6 +231,8 @@ export const filterHealthPracticesSchema = z.array(
 	z.enum(FilterHealthPractice),
 );
 
+export const FilterEthnicity = { ...Ethnicity, NotSpecified: -1 } as const;
+
 export const gridSearchFiltersSchema = z.object({
 	isFavorite: filterIsFavoriteSchema.default(false),
 	isOnline: filterIsOnlineSchema.default(false),
@@ -258,6 +261,9 @@ export const gridSearchFiltersSchema = z.object({
 
 	bodyTypesEnabled: filterBodyTypeEnabledSchema.default(false),
 	bodyTypes: filterBodyTypeSchema.default([]),
+
+	ethnicityEnabled: z.boolean().default(false),
+	ethnicities: z.array(z.enum(FilterEthnicity)).default([]),
 
 	heightEnabled: filterHeightEnabledSchema.default(false),
 	height: filterHeightSchema.default([HEIGHT_CM_MIN, HEIGHT_CM_MAX]),

@@ -25,6 +25,7 @@
 		hasPhoto,
 		hasVideo,
 		ourAlbum = false,
+		saveImages,
 		label,
 		class: className,
 		contentClass,
@@ -40,6 +41,7 @@
 		hasPhoto: boolean;
 		hasVideo: boolean;
 		ourAlbum?: boolean;
+		saveImages?: boolean;
 		label?: string;
 		class?: ClassValue;
 		contentClass?: ClassValue;
@@ -104,6 +106,7 @@
 			albumId,
 			albumContentId,
 			slides,
+			saveImages: saveImages ?? ourAlbum,
 			onreply,
 			onreact,
 			signal: controller.signal,
