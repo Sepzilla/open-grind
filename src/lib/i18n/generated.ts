@@ -638,6 +638,8 @@ export interface Messages {
 	"interest.views.untracked.description": undefined;
 	"interest.views.untracked.enable": undefined;
 	"interest.views.untracked.title": undefined;
+	"media.album.download": undefined;
+	"media.album.downloadFailed": undefined;
 	"media.album.itemCount": { count: number };
 	"media.album.noPlaysLeft": undefined;
 	"media.album.preview.a11y.open": undefined;

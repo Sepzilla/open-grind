@@ -311,6 +311,8 @@ pub fn run() {
             media::media_failure,
             #[cfg(target_os = "android")]
             media::save_viewer_photo,
+            #[cfg(any(target_os = "android", desktop))]
+            media::download::download_album,
             upload::bytes::upload_media,
             upload::inspect::inspect_media_file,
             upload::preview::preview_media,

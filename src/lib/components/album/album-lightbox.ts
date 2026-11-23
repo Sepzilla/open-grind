@@ -25,6 +25,7 @@ import { applyPhotoSwipeReply } from "#lib/util/photoswipe/reply.ts";
 import { applyPhotoSwipeSaveImage } from "#lib/util/photoswipe/save-image.ts";
 import type { AlbumReplyTarget } from "#lib/model/messaging/messages.ts";
 import { hasNoPlaysLeft, isVideoContent } from "./album";
+import { applyAlbumDownload, canDownloadAlbumSlide } from "./album-download";
 import NoPlaysLeftSlide from "./NoPlaysLeftSlide.svelte";
 
 export type AlbumSlide = AlbumContentResponse["content"][number] &
@@ -141,7 +142,7 @@ export function openAlbumLightbox({
 	albumId,
 	albumContentId,
 	slides,
-	saveImages = false,
+	downloadable = false,
 	onreply,
 	onreact,
 	signal,
@@ -150,7 +151,7 @@ export function openAlbumLightbox({
 	albumId: number;
 	albumContentId?: number;
 	slides: AlbumSlide[];
-	saveImages?: boolean;
+	downloadable?: boolean;
 	onreply?: (reply: { slide: AlbumSlide; text: string }) => void;
 	onreact?: (slide: AlbumSlide) => void;
 	signal: AbortSignal;
@@ -185,19 +186,19 @@ export function openAlbumLightbox({
 			return { src: slide.url, poster: slide.coverUrl };
 		},
 		configure: (lightbox) => {
-			if (saveImages)
+			if (downloadable) {
+				applyAlbumDownload({ lightbox, albumId, slides, items });
 				applyPhotoSwipeSaveImage({
 					lightbox,
 					canSave: (index) => {
 						const slide = slides[index];
 						return (
-							!!slide &&
-							!isVideoContent(slide.contentType) &&
-							(slide.remainingViews === undefined ||
-								slide.remainingViews === -1)
+							canDownloadAlbumSlide(slide) &&
+							!isVideoContent(slide.contentType)
 						);
 					},
 				});
+			}
 			if (onreply || onreact)
 				applyPhotoSwipeReply(lightbox, {
 					label: "media.lightbox.reply.a11y.albumItem",

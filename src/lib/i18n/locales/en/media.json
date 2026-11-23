@@ -21,6 +21,8 @@
 		}
 	},
 	"album": {
+		"download": "Download album",
+		"downloadFailed": "Couldn’t download album",
 		"noPlaysLeft": "No plays left",
 		"untitled": "Untitled Album",
 		"itemCount_one": "{{count}} item",

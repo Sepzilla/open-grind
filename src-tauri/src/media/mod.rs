@@ -1,5 +1,7 @@
 mod buffered;
 mod cache;
+#[cfg(any(target_os = "android", desktop))]
+pub mod download;
 #[cfg(target_os = "linux")]
 mod element;
 mod failures;

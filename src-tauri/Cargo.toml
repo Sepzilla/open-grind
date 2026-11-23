@@ -46,7 +46,7 @@ serde_json = "1"
 grindr = "0.35"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
 moxcms = "0.8"
-tokio = { version = "1", features = ["sync", "time", "rt", "macros"] }
+tokio = { version = "1", features = ["fs", "io-util", "sync", "time", "rt", "macros"] }
 wreq = { version = "0.15", default-features = false }
 tauri-plugin-fs = "2"
 tauri-plugin-geolocation = "2"

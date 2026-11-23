@@ -9,8 +9,8 @@
 
 	let {
 		message,
-		saveImages = false,
-	}: { message: AlbumMessage["body"]; saveImages?: boolean } = $props();
+		downloadable = false,
+	}: { message: AlbumMessage["body"]; downloadable?: boolean } = $props();
 
 	const media = new MessageMediaState();
 	const renewMedia = mediaRenewal();
@@ -38,7 +38,7 @@
 		hasPhoto={message.hasPhoto}
 		hasVideo={message.hasVideo}
 		ourAlbum={album.isOurAlbum}
-		saveImages={saveImages &&
+		downloadable={downloadable &&
 			message.expiresAt === null &&
 			(message.viewableUntil === null ||
 				message.viewableUntil === undefined) &&
