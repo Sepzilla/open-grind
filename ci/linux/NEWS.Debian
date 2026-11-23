@@ -1,3 +1,14 @@
+open-grind (0.1.0-rc.2.fork.1) beta; urgency=medium
+
+  Android test prerelease for the Sepzilla fork.
+
+  - Download album photos and videos together.
+  - Save individual images from eligible chats and albums.
+  - Show the blocked state in conversations.
+  - Filter Browse by ethnicity and sort loaded profiles by distance.
+
+ -- Sepzilla <https://github.com/Sepzilla>  Sun, 22 Nov 2026 18:14:57 -0700
+
 open-grind (0.1.0-rc.1.1) beta; urgency=medium
 
   Follow-up update to v0.1.0-rc.1 that restores sign-in after Grindr

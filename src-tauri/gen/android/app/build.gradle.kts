@@ -49,7 +49,7 @@ android {
     namespace = "org.opengrind"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
-        applicationId = "org.opengrind"
+        applicationId = "org.opengrind.testbuild"
         minSdk = prop("opengrind.android.minSdk").toInt()
         targetSdk = prop("opengrind.android.targetSdk").toInt()
         versionCode = baseVersionCode

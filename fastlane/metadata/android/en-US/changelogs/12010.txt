@@ -1,0 +1,4 @@
+- Download album photos and videos together.
+- Save individual images from eligible chats and albums.
+- Show the blocked state in conversations.
+- Filter Browse by ethnicity and sort loaded profiles by distance.
