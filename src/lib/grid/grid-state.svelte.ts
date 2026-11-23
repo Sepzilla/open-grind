@@ -74,7 +74,7 @@ class GridState {
 			!this.ethnicityCheckFailed &&
 			this.items.some(({ id }) => !this.#ethnicities.has(id)),
 	);
-	readonly profiles: GridProfile[] = $derived.by(() => {
+	readonly profilesInServerOrder: GridProfile[] = $derived.by(() => {
 		const profiles = dedupeGridProfiles(this.items);
 		const selected = this.#selectedEthnicities;
 		return selected === null
@@ -84,6 +84,13 @@ class GridState {
 					return ethnicity !== undefined && selected.has(ethnicity);
 				});
 	});
+	readonly profiles: GridProfile[] = $derived(
+		this.profilesInServerOrder.toSorted((a, b) => {
+			const left = a.distance ?? Infinity;
+			const right = b.distance ?? Infinity;
+			return left === right ? 0 : left - right;
+		}),
+	);
 	nextPage: number | null = $state(0);
 	readonly paging = new SentinelPaging({
 		loadPage: (page) => this.#loadPage(page),
@@ -351,7 +358,11 @@ class GridState {
 			const cached = getCachedProfile(id);
 			if (cached) {
 				const idx = this.items.findIndex((i) => i.id === id);
-				if (idx !== -1) this.items = this.items.with(idx, cached);
+				if (idx !== -1)
+					this.items = this.items.with(idx, {
+						...cached,
+						distance: item.distance ?? cached.distance,
+					});
 				return;
 			}
 

@@ -39,6 +39,7 @@ export type RenderedGridProfile = {
 export type LazyGridProfile = {
 	type: "lazy";
 	id: number;
+	distance?: number | null;
 	unread: number | null;
 	isVisiting: boolean;
 };
@@ -47,12 +48,14 @@ export type GridProfile = RenderedGridProfile | LazyGridProfile;
 
 function lazyProfile(profile: {
 	profileId: number;
+	distanceMeters?: number | null;
 	unreadCount?: number | null;
 	isVisiting?: boolean | null;
 }): LazyGridProfile {
 	return {
 		type: "lazy",
 		id: profile.profileId,
+		distance: profile.distanceMeters ?? null,
 		unread: profile.unreadCount ?? null,
 		isVisiting: profile.isVisiting ?? false,
 	};
@@ -182,7 +185,7 @@ export async function resolveLazyProfile(
 		id: resolved.profileId,
 		displayName: resolved.displayName ?? null,
 		age: resolved.age,
-		distance: resolved.distance ?? null,
+		distance: profile.distance ?? resolved.distance ?? null,
 		profilePhotosHashes: resolved.medias?.map((m) => m.mediaHash) ?? null,
 		unread: profile.unread,
 		onlineUntil: resolved.onlineUntil ?? null,

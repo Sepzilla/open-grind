@@ -461,6 +461,19 @@ describe("ProfilePagerState grid rows", () => {
 });
 
 describe("ProfilePagerState grid growth", () => {
+	it("appends newly paged profiles that sort closer than the open pager tail", () => {
+		const source = gridSource({ ids: [1, 3, 2] });
+		source.serverProfiles = [1, 2, 3].map(row);
+		const pager = openPager({ source, profileId: 2 });
+
+		source.serverProfiles = [1, 2, 3, 4, 5].map(row);
+		source.profiles = [5, 1, 4, 3, 2].map(row);
+		pager.absorbGridGrowth();
+
+		expect(pager.track).toEqual([1, 3, 2, 5, 4]);
+		expect(pager.activeId).toBe(2);
+	});
+
 	it("appends new grid profiles that follow the last profile still listed", () => {
 		const source = gridSource({ ids: range(1, 5) });
 		const pager = openPager({ source, profileId: 3 });

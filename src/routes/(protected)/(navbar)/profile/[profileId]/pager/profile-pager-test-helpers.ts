@@ -92,16 +92,16 @@ export function gridSource({
 }) {
 	const source = {
 		profiles: ids.map(row) as GridProfile[],
+		serverProfiles: null as GridProfile[] | null,
+		get profilesInServerOrder(): GridProfile[] {
+			return this.serverProfiles ?? this.profiles;
+		},
 		revealProfileId: null as number | null,
 		paging: new SentinelPaging({ loadPage, cursor: () => nextPage }),
-		indexInProfiles: (profileId: number): number =>
-			source.profiles.findIndex(
-				({ id }: GridProfile) => id === profileId,
-			),
 		profileById: (profileId: number): GridProfile | null =>
 			source.profiles.find(({ id }: GridProfile) => id === profileId) ??
 			null,
-	} satisfies ProfilePagerSource;
+	} satisfies ProfilePagerSource & { serverProfiles: GridProfile[] | null };
 	return Object.assign(source, { loadPage });
 }
 

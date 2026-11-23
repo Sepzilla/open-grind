@@ -361,11 +361,14 @@ describe("getGrid", () => {
 
 	it("falls back to lazy resolution for a base-shaped profile", async () => {
 		const { items } = await cascade([
-			{ type: "full_profile_v1", data: baseProfile(7) },
+			{
+				type: "full_profile_v1",
+				data: { ...baseProfile(7), distanceMeters: 150 },
+			},
 		]);
 
 		expect(items).toEqual([
-			{ type: "lazy", id: 7, unread: 2, isVisiting: true },
+			{ type: "lazy", id: 7, distance: 150, unread: 2, isVisiting: true },
 		]);
 	});
 
@@ -512,6 +515,7 @@ describe("resolveLazyProfile", () => {
 		const profile = await resolveLazyProfile({
 			type: "lazy",
 			id: 11,
+			distance: 150,
 			unread: 3,
 			isVisiting: true,
 		});
@@ -522,7 +526,7 @@ describe("resolveLazyProfile", () => {
 			id: 11,
 			displayName: "Bo",
 			age: 31,
-			distance: 250,
+			distance: 150,
 			profilePhotosHashes: ["first", "second"],
 			unread: 3,
 			onlineUntil: null,

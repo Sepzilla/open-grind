@@ -18,7 +18,7 @@ const LOAD_AHEAD_REMAINING = 6;
 export type ProfilePagerSource = Pick<
 	typeof gridState,
 	| "profiles"
-	| "indexInProfiles"
+	| "profilesInServerOrder"
 	| "profileById"
 	| "revealProfileId"
 	| "paging"
@@ -202,18 +202,21 @@ export class ProfilePagerState {
 
 	absorbGridGrowth(): void {
 		if (!this.#browsing) return;
-		const lastListed = this.#order.findLast(
-			(profileId) => this.#source.indexInProfiles(profileId) !== -1,
+		// A new page can contain profiles closer than the current pager tail.
+		const serverIds = [
+			...new SvelteSet(
+				this.#source.profilesInServerOrder.map(({ id }) => id),
+			),
+		];
+		const tail = serverIds.findLastIndex((id) => this.#rows.has(id));
+		if (tail === -1) return;
+		const newIds = new SvelteSet(serverIds.slice(tail + 1));
+		const appended = this.#source.profiles.filter(
+			(profile): profile is RenderedGridProfile =>
+				profile.type === "rendered" &&
+				profile.id !== this.#ourProfileId &&
+				newIds.has(profile.id),
 		);
-		if (lastListed === undefined) return;
-		const appended = this.#source.profiles
-			.slice(this.#source.indexInProfiles(lastListed) + 1)
-			.filter(
-				(profile): profile is RenderedGridProfile =>
-					profile.type === "rendered" &&
-					profile.id !== this.#ourProfileId &&
-					!this.#rows.has(profile.id),
-			);
 		if (appended.length === 0) return;
 		const appendedIds = appended.map((profile) => profile.id);
 		this.#order = [...this.#order, ...appendedIds];

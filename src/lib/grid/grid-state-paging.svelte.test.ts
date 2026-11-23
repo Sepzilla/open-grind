@@ -32,6 +32,7 @@ vi.mock("#lib/location/auto-location.ts", () => ({
 }));
 
 import { gridState } from "./grid-state.svelte";
+import { rendered } from "./grid-test-helpers";
 
 const page = (
 	ids: number[],
@@ -142,4 +143,43 @@ describe("a failed page", () => {
 
 		expect(gridState.paging.failure).toBeNull();
 	});
+});
+
+it("ranks loaded profiles by reported distance and reorders them on refresh", async () => {
+	gridState.reset();
+	getGridMock.mockReset();
+	const nearest = { ...rendered({ id: 1 }), distance: 0 };
+	const lazy = {
+		type: "lazy" as const,
+		id: 2,
+		distance: 100,
+		unread: null,
+		isVisiting: false,
+	};
+	const tied = { ...rendered({ id: 3 }), distance: 100 };
+	const unknown = rendered({ id: 4 });
+	getGridMock
+		.mockResolvedValueOnce({
+			items: [unknown, lazy, tied, nearest],
+			nextPage: 1,
+		})
+		.mockResolvedValueOnce({
+			items: [{ ...rendered({ id: 5 }), distance: 50 }],
+			nextPage: null,
+		});
+
+	gridState.load("9q8yyk8ytpxr");
+	await vi.waitFor(() => expect(gridState.loading).toBe(false));
+	expect(gridState.profiles.map(({ id }) => id)).toEqual([1, 2, 3, 4]);
+	await gridState.paging.run();
+	expect(gridState.profiles.map(({ id }) => id)).toEqual([1, 5, 2, 3, 4]);
+
+	getGridMock.mockResolvedValueOnce({
+		items: [unknown, { ...nearest, distance: 300 }, tied, lazy],
+		nextPage: 1,
+	});
+	await gridState.refresh();
+
+	expect(gridState.profiles.map(({ id }) => id)).toEqual([5, 3, 2, 1, 4]);
+	expect(gridState.indexInProfiles(1)).toBe(3);
 });
