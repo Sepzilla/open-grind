@@ -231,7 +231,7 @@ pub async fn save_viewer_photo(
 	app: AppHandle,
 	path: String,
 ) -> Result<(), crate::error::AppError> {
-	use tauri_plugin_android_fs::AndroidFsExt;
+	use tauri_plugin_android_fs::{AndroidFsExt, PublicGeneralPurposeDir};
 
 	use crate::error::MediaError;
 
@@ -249,18 +249,32 @@ pub async fn save_viewer_photo(
 		.ok_or(MediaError::NotAPhoto)?;
 	let name = format!("Open Grind photo.{extension}");
 	let fs = app.android_fs_async();
+	let storage = fs.public_storage();
 	let file_error = |error: tauri_plugin_android_fs::Error| MediaError::Io {
 		detail: error.to_string(),
 	};
-	let Some(uri) = fs
-		.file_picker()
-		.save_file(None, name, Some(format.to_mime_type()), true)
+	if !storage.request_permission().await.map_err(file_error)? {
+		return Err(MediaError::Io {
+			detail: "Storage permission was denied".to_owned(),
+		}
+		.into());
+	}
+	let uri = storage
+		.create_new_file_with_pending(
+			None,
+			PublicGeneralPurposeDir::Download,
+			name,
+			Some(format.to_mime_type()),
+		)
 		.await
-		.map_err(file_error)?
-	else {
-		return Ok(());
-	};
-	if let Err(error) = fs.write(&uri, bytes).await {
+		.map_err(file_error)?;
+	let result = async {
+		fs.write(&uri, bytes).await?;
+		storage.set_pending(&uri, false).await?;
+		storage.scan(&uri).await
+	}
+	.await;
+	if let Err(error) = result {
 		let _ = fs.remove_file(&uri).await;
 		return Err(file_error(error).into());
 	}

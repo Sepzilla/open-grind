@@ -1,3 +1,11 @@
+open-grind (0.1.0-rc.2.fork.2) beta; urgency=medium
+
+  Android test prerelease for the Sepzilla fork.
+
+  - Save individual photos directly to Downloads with an automatic filename.
+
+ -- Sepzilla <https://github.com/Sepzilla>  Sat, 28 Nov 2026 09:15:19 -0700
+
 open-grind (0.1.0-rc.2.fork.1) beta; urgency=medium
 
   Android test prerelease for the Sepzilla fork.
