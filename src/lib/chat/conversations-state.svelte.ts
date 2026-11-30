@@ -1,4 +1,4 @@
-/* eslint max-lines: ["error", { "max": 634, "skipBlankLines": true, "skipComments": true }] -- Keep lifecycle guards with the state they protect. */
+/* eslint max-lines: ["error", { "max": 670, "skipBlankLines": true, "skipComments": true }] -- Keep lifecycle guards with the state they protect. */
 
 import { page } from "$app/state";
 
@@ -34,6 +34,7 @@ import type { ConversationFilterValues } from "#lib/model/messaging/conversation
 import type { Conversation } from "#lib/model/messaging/conversations.ts";
 import type { ApiResponseMessage } from "#lib/model/messaging/messages.ts";
 import type { CachedConversation } from "./cached-conversation";
+import { ConversationArchive } from "./conversation-archive.svelte";
 import {
 	applyFavoriteEdit,
 	ConversationFilters,
@@ -77,6 +78,25 @@ class ConversationsState {
 	readonly ourProfileId: number;
 	readonly drafts = new Drafts();
 	readonly filters = new ConversationFilters();
+	readonly archive: ConversationArchive;
+	showingArchive = $state(false);
+	#inboxEntries = $derived(
+		this.entries.filter(
+			({ data }) => !this.archive.has(data.conversationId),
+		),
+	);
+	visibleEntries = $derived(
+		this.showingArchive
+			? this.entries.filter(({ data }) =>
+					this.archive.has(data.conversationId),
+				)
+			: this.#inboxEntries,
+	);
+	visibleNextPage = $derived.by(() =>
+		this.showingArchive && this.visibleEntries.length >= this.archive.size
+			? null
+			: this.nextPage,
+	);
 	readonly inboxViewed: InboxViewedMarker;
 	readonly paging: SentinelPaging;
 	#onIncomingMessage: IncomingMessageHandler;
@@ -121,6 +141,7 @@ class ConversationsState {
 		onFetchedReads?: FetchedReadsHandler;
 	}) {
 		this.ourProfileId = ourProfileId;
+		this.archive = new ConversationArchive(ourProfileId);
 		this.#onIncomingMessage = onIncomingMessage;
 		this.#onConversationRead = onConversationRead;
 		this.#reads = new ConversationReads({
@@ -136,7 +157,7 @@ class ConversationsState {
 		this.inboxViewed = new InboxViewedMarker({ profileId: ourProfileId });
 		this.paging = new SentinelPaging({
 			loadPage: (page) => this.#fetches.track(this.#load(page)),
-			cursor: () => this.nextPage,
+			cursor: () => this.visibleNextPage,
 		});
 		void this.#hardLoad();
 
@@ -178,7 +199,17 @@ class ConversationsState {
 	}
 
 	setFilters(values: Partial<ConversationFilterValues>): void {
-		if (this.filters.set(values)) this.retry();
+		if (this.filters.set(values) && !this.showingArchive) this.retry();
+	}
+
+	setArchiveView(showingArchive: boolean): void {
+		if (this.showingArchive === showingArchive) return;
+		this.showingArchive = showingArchive;
+		if (this.filters.filtered) this.retry();
+	}
+
+	get #requestFilters() {
+		return this.showingArchive ? null : this.filters.request;
 	}
 
 	async #handleMessageSent(message: ApiResponseMessage): Promise<void> {
@@ -231,7 +262,9 @@ class ConversationsState {
 			message,
 			conversation: entry,
 			inView:
-				this.#isActive(conversationId) || isConversationsListVisible,
+				this.#isActive(conversationId) ||
+				(isConversationsListVisible &&
+					this.archive.has(conversationId) === this.showingArchive),
 		});
 	}
 
@@ -260,7 +293,7 @@ class ConversationsState {
 			const { fetched, oldestFetchedTs, reachedEnd, nextPage } =
 				await fetchConversationWindow({
 					oldestLoadedTs,
-					filters: this.filters.request,
+					filters: this.#requestFilters,
 				});
 			if (this.#fetches.isStale(fetchEpoch)) return;
 			this.nextPage = reachedEnd ? null : nextPage;
@@ -315,7 +348,9 @@ class ConversationsState {
 					this.#reads.reportDropped({
 						conversation: entry,
 						startedWith: lastActivitiesAtFetchStart,
-						dropsOnlyReadChats: this.filters.dropsOnlyReadChats,
+						dropsOnlyReadChats:
+							this.showingArchive ||
+							this.filters.dropsOnlyReadChats,
 					});
 				}
 			}
@@ -368,7 +403,7 @@ class ConversationsState {
 		try {
 			const result = await getConversations({
 				page: 1,
-				filters: this.filters.request,
+				filters: this.#requestFilters,
 			});
 			if (this.#fetches.isStale(fetchEpoch)) return !this.#destroyed;
 			this.#reads.reportFresh(result.entries);
@@ -406,7 +441,7 @@ class ConversationsState {
 		const fetchEpoch = this.#fetches.next();
 		const result = await getConversations({
 			page,
-			filters: this.filters.request,
+			filters: this.#requestFilters,
 		});
 		if (this.#fetches.isStale(fetchEpoch)) return;
 		this.#reads.reportFresh(result.entries);
@@ -508,11 +543,12 @@ class ConversationsState {
 	}
 
 	get hasUnread(): boolean {
-		return this.inboxViewed.hasUnreadAmong(this.entries);
+		return this.inboxViewed.hasUnreadAmong(this.#inboxEntries);
 	}
 
 	noteListViewed(): void {
-		this.inboxViewed.noteListViewed(this.entries);
+		if (!this.showingArchive)
+			this.inboxViewed.noteListViewed(this.#inboxEntries);
 	}
 
 	async markRead(conversationId: string): Promise<void> {
@@ -574,6 +610,7 @@ class ConversationsState {
 
 	#markServerDeleted(conversationId: string): void {
 		this.drafts.forget(conversationId);
+		this.archive.forget(conversationId);
 		this.#pendingDeletes.mark(conversationId);
 		this.#pendingDeletes.settle({
 			conversationId,
@@ -599,6 +636,7 @@ class ConversationsState {
 				request: async ({ conversationId }) => {
 					await deleteConversationForMe({ conversationId });
 					this.drafts.forget(conversationId);
+					if (!this.#destroyed) this.archive.forget(conversationId);
 				},
 				rollback: ({ revert }) => revert(),
 				errorLabel: "chat.conversations.errors.deleteFailed",

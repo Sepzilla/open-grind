@@ -11,7 +11,10 @@ vi.mock("#lib/util/breakpoints.svelte.ts", () => ({
 	below: () => ({ current: true }),
 }));
 vi.mock("#lib/chat/conversations-context.svelte.ts", () => ({
-	getOrCreateConversationsState: () => ({ setFilters: () => {} }),
+	getOrCreateConversationsState: () => ({
+		setFilters: () => {},
+		setArchiveView: () => {},
+	}),
 	setConversations: () => {},
 }));
 vi.mock("#lib/components/shared/NavBar.svelte", () => ({ default: () => {} }));

@@ -9,17 +9,21 @@
 
 	let {
 		conversation,
+		archived = false,
 		eager,
 		queue,
 		selection = null,
 		onEnterSelection,
+		onToggleArchive,
 		onRequestDelete,
 	}: {
 		conversation: ConversationType;
+		archived?: boolean;
 		eager: boolean;
 		queue: MountQueue;
 		selection?: SelectionSet<string> | null;
 		onEnterSelection?: () => void;
+		onToggleArchive?: () => void;
 		onRequestDelete?: () => void;
 	} = $props();
 
@@ -43,8 +47,10 @@
 {#if mounted}
 	<Conversation
 		{conversation}
+		{archived}
 		{selection}
 		{onEnterSelection}
+		{onToggleArchive}
 		{onRequestDelete}
 	/>
 {:else}

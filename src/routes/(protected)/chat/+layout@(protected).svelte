@@ -34,7 +34,10 @@
 	);
 	setConversations(conversations);
 	setComposerSheets(new ComposerSheetsState());
-	onDestroy(() => conversations.setFilters(defaultConversationFilters));
+	onDestroy(() => {
+		conversations.setFilters(defaultConversationFilters);
+		conversations.setArchiveView(false);
+	});
 
 	const CONVERSATIONS_LIST_MIN_WIDTH_PX = 200;
 	const PAGE_CONTENT_MIN_WIDTH_PX = 280;

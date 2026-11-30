@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArchiveIcon from "phosphor-svelte/lib/ArchiveIcon";
 	import ChatCircleSlashIcon from "phosphor-svelte/lib/ChatCircleSlashIcon";
 	import FunnelIcon from "phosphor-svelte/lib/FunnelIcon";
 
@@ -6,9 +7,14 @@
 	import { t } from "#lib/i18n/index.ts";
 	import Rich from "#lib/i18n/Rich.svelte";
 
-	let { filtered = false }: { filtered?: boolean } = $props();
+	let {
+		filtered = false,
+		archived = false,
+	}: { filtered?: boolean; archived?: boolean } = $props();
 
-	const Icon = $derived(filtered ? FunnelIcon : ChatCircleSlashIcon);
+	const Icon = $derived(
+		archived ? ArchiveIcon : filtered ? FunnelIcon : ChatCircleSlashIcon,
+	);
 </script>
 
 <Empty.Root>
@@ -16,7 +22,9 @@
 		<Empty.Media variant="icon">
 			<Icon weight="fill" />
 		</Empty.Media>
-		{#if filtered}
+		{#if archived}
+			<Empty.Title>{t("chat.conversations.archive.empty")}</Empty.Title>
+		{:else if filtered}
 			<Empty.Title>{t("common.filters.noResults")}</Empty.Title>
 			<Empty.Description>
 				{t("chat.conversations.empty.filteredDescription")}

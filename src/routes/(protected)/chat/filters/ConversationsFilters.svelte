@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArchiveIcon from "phosphor-svelte/lib/ArchiveIcon";
 	import StarIcon from "phosphor-svelte/lib/StarIcon";
 
 	import QuickFilterButton from "#lib/components/filters/QuickFilterButton.svelte";
@@ -15,11 +16,15 @@
 	let {
 		filters,
 		onchange,
+		showingArchive = false,
+		onArchiveViewChange,
 		inert = false,
 		locked = false,
 	}: {
 		filters: ConversationFilters;
 		onchange: (values: Partial<ConversationFilterValues>) => void;
+		showingArchive?: boolean;
+		onArchiveViewChange: (showingArchive: boolean) => void;
 		inert?: boolean;
 		locked?: boolean;
 	} = $props();
@@ -34,7 +39,7 @@
 	] as const;
 
 	const chips = new RovingFocusState({
-		keys: () => CHIPS,
+		keys: () => (showingArchive ? ["archive"] : ["archive", ...CHIPS]),
 		orientation: "horizontal",
 		wrap: "loop",
 	});
@@ -62,58 +67,71 @@
 	>
 		<div class="flex h-9 w-fit items-center">
 			<QuickFilterToggle
-				aria-label={t("chat.filters.a11y.favoritesOnly")}
-				bind:pressed={
-					() => values.favorites,
-					(favorites) => onchange({ favorites })
-				}
-				{@attach chips.item("favorites")}
+				data-slot="chat-archive-toggle"
+				bind:pressed={() => showingArchive, onArchiveViewChange}
+				{@attach chips.item("archive")}
 			>
-				<StarIcon weight={values.favorites ? "fill" : "bold"} />
+				<ArchiveIcon />
+				{t("chat.conversations.archive.title")}
 			</QuickFilterToggle>
 		</div>
-		<div class="flex h-9 w-fit items-center">
-			<QuickFilterToggle
-				bind:pressed={
-					() => values.unread, (unread) => onchange({ unread })
-				}
-				{@attach chips.item("unread")}
+		{#if !showingArchive}
+			<div class="flex h-9 w-fit items-center">
+				<QuickFilterToggle
+					aria-label={t("chat.filters.a11y.favoritesOnly")}
+					bind:pressed={
+						() => values.favorites,
+						(favorites) => onchange({ favorites })
+					}
+					{@attach chips.item("favorites")}
+				>
+					<StarIcon weight={values.favorites ? "fill" : "bold"} />
+				</QuickFilterToggle>
+			</div>
+			<div class="flex h-9 w-fit items-center">
+				<QuickFilterToggle
+					bind:pressed={
+						() => values.unread, (unread) => onchange({ unread })
+					}
+					{@attach chips.item("unread")}
+				>
+					{t("chat.filters.unread")}
+				</QuickFilterToggle>
+				<QuickFilterToggle
+					bind:pressed={
+						() => values.online, (online) => onchange({ online })
+					}
+					{@attach chips.item("online")}
+				>
+					{t("common.filters.online")}
+				</QuickFilterToggle>
+				<QuickFilterToggle
+					bind:pressed={
+						() => values.rightNow,
+						(rightNow) => onchange({ rightNow })
+					}
+					{@attach chips.item("rightNow")}
+				>
+					{t("common.filters.rightNow")}
+				</QuickFilterToggle>
+			</div>
+			<QuickFilterButton
+				active={values.distanceMetres !== null}
+				drawerOpen={open.distance}
+				onclick={() => (open.distance = true)}
+				{@attach chips.item("distance")}
 			>
-				{t("chat.filters.unread")}
-			</QuickFilterToggle>
-			<QuickFilterToggle
-				bind:pressed={
-					() => values.online, (online) => onchange({ online })
-				}
-				{@attach chips.item("online")}
+				{t("common.filters.distance.label")}
+			</QuickFilterButton>
+			<QuickFilterButton
+				active={values.positions.length > 0}
+				drawerOpen={open.position}
+				onclick={() => (open.position = true)}
+				{@attach chips.item("position")}
 			>
-				{t("common.filters.online")}
-			</QuickFilterToggle>
-			<QuickFilterToggle
-				bind:pressed={
-					() => values.rightNow, (rightNow) => onchange({ rightNow })
-				}
-				{@attach chips.item("rightNow")}
-			>
-				{t("common.filters.rightNow")}
-			</QuickFilterToggle>
-		</div>
-		<QuickFilterButton
-			active={values.distanceMetres !== null}
-			drawerOpen={open.distance}
-			onclick={() => (open.distance = true)}
-			{@attach chips.item("distance")}
-		>
-			{t("common.filters.distance.label")}
-		</QuickFilterButton>
-		<QuickFilterButton
-			active={values.positions.length > 0}
-			drawerOpen={open.position}
-			onclick={() => (open.position = true)}
-			{@attach chips.item("position")}
-		>
-			{t("common.filters.position.label")}
-		</QuickFilterButton>
+				{t("common.filters.position.label")}
+			</QuickFilterButton>
+		{/if}
 	</div>
 </ProgressiveBlur>
 

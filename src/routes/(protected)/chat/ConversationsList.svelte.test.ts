@@ -16,6 +16,13 @@ const { fakeConversations } = vi.hoisted(() => ({
 		refreshing: false,
 		refreshFailed: false,
 		nextPage: null as number | null,
+		get visibleEntries(): Conversation[] {
+			return this.entries;
+		},
+		get visibleNextPage(): number | null {
+			return this.nextPage;
+		},
+		showingArchive: false,
 		filters: { filtered: false },
 		paging: {},
 		scrollY: 0,
