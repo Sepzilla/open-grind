@@ -275,6 +275,14 @@ export interface Messages {
 	"chat.conversation.navBar.a11y.navigation": undefined;
 	"chat.conversation.navBar.distanceUnknown": undefined;
 	"chat.conversations.a11y.loadingMore": undefined;
+	"chat.conversations.archive.action": undefined;
+	"chat.conversations.archive.archiveFailed": undefined;
+	"chat.conversations.archive.archiveSelected": undefined;
+	"chat.conversations.archive.empty": undefined;
+	"chat.conversations.archive.restore": undefined;
+	"chat.conversations.archive.restoreFailed": undefined;
+	"chat.conversations.archive.restoreSelected": undefined;
+	"chat.conversations.archive.title": undefined;
 	"chat.conversations.empty.filteredDescription": undefined;
 	"chat.conversations.empty.title": undefined;
 	"chat.conversations.errors.deleteFailed": { count: number };

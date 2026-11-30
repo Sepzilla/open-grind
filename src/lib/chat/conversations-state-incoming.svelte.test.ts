@@ -96,6 +96,73 @@ describe("ConversationsState incoming-message handler (P6.3)", () => {
 		});
 	});
 
+	it("updates an archived chat without surfacing it in the inbox", async () => {
+		const state = await stateAwayFromTheInbox();
+		currentPage.route.id = "/(protected)/chat";
+		state.archive.set(["a:1"], true);
+		try {
+			emitMessageSent(fromPeer("a:1", 2000));
+			await microtasks();
+
+			expect(state.visibleEntries).toEqual([]);
+			expect(state.hasUnread).toBe(false);
+			expect(onIncomingMessage).toHaveBeenCalledWith(
+				expect.objectContaining({ inView: false }),
+			);
+
+			state.setArchiveView(true);
+			expect(
+				state.visibleEntries.map(({ data }) => data.unreadCount),
+			).toEqual([1]);
+		} finally {
+			await state.destroy();
+		}
+	});
+
+	it("finds an archived chat on a later page while preserving inbox filters", async () => {
+		const state = await stateAwayFromTheInbox();
+		try {
+			state.archive.set(["a:1"], true);
+			const other = conversation("b:2", 2000, { favorite: true });
+			getConversationsMock.mockResolvedValueOnce({
+				entries: [other],
+				nextPage: null,
+			});
+			state.setFilters({ favorites: true });
+			await settled(state);
+			expect(state.visibleEntries).toEqual([other]);
+
+			getConversationsMock
+				.mockResolvedValueOnce({ entries: [other], nextPage: 2 })
+				.mockResolvedValueOnce({
+					entries: [conversation("a:1", 1000)],
+					nextPage: 3,
+				});
+			state.setArchiveView(true);
+			await settled(state);
+			expect(state.visibleEntries).toEqual([]);
+			expect(state.visibleNextPage).toBe(2);
+			await state.paging.run();
+			expect(getConversationsMock).toHaveBeenLastCalledWith({
+				page: 2,
+				filters: null,
+			});
+			expect(
+				state.visibleEntries.map(({ data }) => data.conversationId),
+			).toEqual(["a:1"]);
+			expect(state.visibleNextPage).toBeNull();
+
+			state.setArchiveView(false);
+			await settled(state);
+			expect(getConversationsMock).toHaveBeenLastCalledWith({
+				page: 1,
+				filters: expect.objectContaining({ favoritesOnly: true }),
+			});
+		} finally {
+			await state.destroy();
+		}
+	});
+
 	it("stays silent for a muted conversation", async () => {
 		await stateAwayFromTheInbox({ muted: true });
 

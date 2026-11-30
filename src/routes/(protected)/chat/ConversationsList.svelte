@@ -45,6 +45,8 @@
 	const ROW_CELLS = 'a[href], [data-slot="conversation-actions"]';
 
 	const conversations: ConversationsState = getConversations();
+	const entries = $derived(conversations.visibleEntries);
+	const hasMore = $derived(conversations.visibleNextPage !== null);
 	const mobile = below("split");
 	const mountQueue = new MountQueue();
 
@@ -67,8 +69,7 @@
 	}
 
 	const roving = new RovingFocusState({
-		keys: () =>
-			conversations.entries.map((entry) => entry.data.conversationId),
+		keys: () => entries.map((entry) => entry.data.conversationId),
 		orientation: "vertical",
 		cells: rowCells,
 		primaryCell: (cells) =>
@@ -127,9 +128,7 @@
 	}
 
 	const selectedEntries = $derived(
-		conversations.entries.filter((entry) =>
-			selection.has(entry.data.conversationId),
-		),
+		entries.filter((entry) => selection.has(entry.data.conversationId)),
 	);
 	const allPinned = $derived(
 		selectedEntries.length > 0 &&
@@ -172,7 +171,7 @@
 	$effect(() => {
 		if (!selecting) return;
 		const known = new Set(
-			conversations.entries.map((entry) => entry.data.conversationId),
+			entries.map((entry) => entry.data.conversationId),
 		);
 		for (const conversationId of selection.values()) {
 			if (!known.has(conversationId)) selection.delete(conversationId);
@@ -231,6 +230,35 @@
 		});
 	}
 
+	function changeArchiveView(showingArchive: boolean) {
+		conversations.setArchiveView(showingArchive);
+		if (container) container.scrollTop = 0;
+	}
+
+	async function moveChats(conversationIds: string[]) {
+		const byKeyboard = document.activeElement?.matches(":focus-visible");
+		const firstMoved = entries.findIndex(({ data }) =>
+			conversationIds.includes(data.conversationId),
+		);
+		const archived = !conversations.showingArchive;
+		if (!conversations.archive.set(conversationIds, archived)) return;
+		exitSelection();
+		if (!byKeyboard) return;
+		await tick();
+		if (focusIsLost()) {
+			const neighbor = entries.at(
+				Math.min(firstMoved, entries.length - 1),
+			);
+			if (neighbor) focusConversationLink(neighbor.data.conversationId);
+			else
+				container?.parentElement
+					?.querySelector<HTMLElement>(
+						'[data-slot="chat-archive-toggle"]',
+					)
+					?.focus();
+		}
+	}
+
 	function requestDelete(conversationIds: string[]) {
 		deleteIds = conversationIds;
 		deleteDialogOpen = true;
@@ -247,9 +275,7 @@
 			pathnames: deleteIds.map((id) => `/chat/${id}`),
 			parent: "/chat",
 		});
-		const keys = conversations.entries.map(
-			(entry) => entry.data.conversationId,
-		);
+		const keys = entries.map((entry) => entry.data.conversationId);
 		const conversationIds = deleteIds.filter((id) => keys.includes(id));
 		if (conversationIds.length === 0) return;
 		const firstDeleted = keys.findIndex((id) =>
@@ -258,9 +284,8 @@
 		void conversations.deleteConversations(conversationIds);
 		if (!byKeyboard) return;
 		await tick();
-		const neighbor = conversations.entries.at(
-			Math.min(firstDeleted, conversations.entries.length - 1),
-		)?.data.conversationId;
+		const neighbor = entries.at(Math.min(firstDeleted, entries.length - 1))
+			?.data.conversationId;
 		if (neighbor === undefined) return;
 		if (leavesOpenConversation) neighborAfterLeavingDeleted = neighbor;
 		else if (document.activeElement === confirmedFrom || focusIsLost())
@@ -275,8 +300,10 @@
 		count={selection.size}
 		{allPinned}
 		{allMuted}
+		archived={conversations.showingArchive}
 		onPin={pinSelected}
 		onMute={muteSelected}
+		onToggleArchive={() => void moveChats(selection.values())}
 		onDelete={() => requestDelete(selection.values())}
 		onClose={() => void exitSelectionKeepingFocus()}
 	/>
@@ -292,10 +319,12 @@
 		<ConversationsFilters
 			filters={conversations.filters}
 			onchange={(values) => conversations.setFilters(values)}
+			showingArchive={conversations.showingArchive}
+			onArchiveViewChange={changeArchiveView}
 			inert={selecting}
 			locked={filtersLocked}
 		/>
-		{#if !conversations.loading && (conversations.entries.length > 0 || !conversations.error)}
+		{#if !conversations.loading && (entries.length > 0 || !conversations.error)}
 			<DataRefreshControl
 				container={covered ? null : container}
 				updating={conversations.refreshing}
@@ -322,7 +351,7 @@
 				{#each Array(8)}
 					<Skeleton class="h-24.5 w-full shrink-0" />
 				{/each}
-			{:else if conversations.error && conversations.entries.length === 0}
+			{:else if conversations.error && entries.length === 0}
 				<div class="flex flex-1">
 					<ApiErrorDisplay
 						error={conversations.error}
@@ -338,14 +367,14 @@
 					<div
 						bind:this={rows}
 						role="grid"
-						aria-label={t("shell.navBar.tabs.inbox")}
-						aria-rowcount={conversations.nextPage === null
-							? undefined
-							: -1}
+						aria-label={conversations.showingArchive
+							? t("chat.conversations.archive.title")
+							: t("shell.navBar.tabs.inbox")}
+						aria-rowcount={hasMore ? -1 : undefined}
 						class="flex flex-col gap-1 empty:hidden"
 						{@attach roving.container}
 					>
-						{#each conversations.entries as conversation, i (conversation.data.conversationId)}
+						{#each entries as conversation, i (conversation.data.conversationId)}
 							{@const conversationId =
 								conversation.data.conversationId}
 							<div
@@ -355,6 +384,7 @@
 							>
 								<LazyConversation
 									{conversation}
+									archived={conversations.showingArchive}
 									eager={i < EAGER_COUNT}
 									queue={mountQueue}
 									selection={selecting ? selection : null}
@@ -364,6 +394,8 @@
 													conversationId,
 												)
 										: undefined}
+									onToggleArchive={() =>
+										void moveChats([conversationId])}
 									onRequestDelete={() =>
 										requestDelete([conversationId])}
 								/>
@@ -372,9 +404,11 @@
 					</div>
 					<ConversationsPagingTail
 						paging={conversations.paging}
-						hasMore={conversations.nextPage !== null}
-						listEmpty={conversations.entries.length === 0}
-						filtered={conversations.filters.filtered}
+						{hasMore}
+						listEmpty={entries.length === 0}
+						filtered={!conversations.showingArchive &&
+							conversations.filters.filtered}
+						archived={conversations.showingArchive}
 					/>
 				</div>
 			{/if}

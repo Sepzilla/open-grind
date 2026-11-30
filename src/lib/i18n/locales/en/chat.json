@@ -139,6 +139,16 @@
 		}
 	},
 	"conversations": {
+		"archive": {
+			"title": "Archived",
+			"empty": "No Archived Chats",
+			"action": "Archive",
+			"restore": "Restore to Inbox",
+			"archiveSelected": "Archive selected",
+			"restoreSelected": "Restore selected to Inbox",
+			"archiveFailed": "Couldn’t archive chats",
+			"restoreFailed": "Couldn’t restore archived chats"
+		},
 		"a11y": {
 			"loadingMore": "Loading more conversations"
 		},

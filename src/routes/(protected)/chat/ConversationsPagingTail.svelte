@@ -11,11 +11,13 @@
 		hasMore,
 		listEmpty,
 		filtered,
+		archived = false,
 	}: {
 		paging: SentinelPaging;
 		hasMore: boolean;
 		listEmpty: boolean;
 		filtered: boolean;
+		archived?: boolean;
 	} = $props();
 </script>
 
@@ -27,7 +29,7 @@
 			: ""}
 </div>
 {#if listEmpty && !hasMore}
-	<EmptyConversationsList {filtered} />
+	<EmptyConversationsList {filtered} {archived} />
 {/if}
 {#if hasMore}
 	{#if paging.failure}

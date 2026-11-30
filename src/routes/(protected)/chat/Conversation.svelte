@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { page } from "$app/state";
+	import ArchiveIcon from "phosphor-svelte/lib/ArchiveIcon";
+	import ArrowUUpLeftIcon from "phosphor-svelte/lib/ArrowUUpLeftIcon";
 	import BellIcon from "phosphor-svelte/lib/BellIcon";
 	import BellSimpleSlashIcon from "phosphor-svelte/lib/BellSimpleSlashIcon";
 	import DotsThreeIcon from "phosphor-svelte/lib/DotsThreeIcon";
@@ -38,13 +40,17 @@
 
 	let {
 		conversation,
+		archived = false,
 		selection = null,
 		onEnterSelection,
+		onToggleArchive,
 		onRequestDelete,
 	}: {
 		conversation: Conversation;
+		archived?: boolean;
 		selection?: SelectionSet<string> | null;
 		onEnterSelection?: () => void;
+		onToggleArchive?: () => void;
 		onRequestDelete?: () => void;
 	} = $props();
 
@@ -63,7 +69,7 @@
 	let contextMenuUsed = $state(false);
 	let contextMenuOpen = $state(false);
 	let pressedByTouch = false;
-	let deleteChosen = false;
+	let actionAfterMenuCloses: (() => void) | undefined;
 	let trigger: HTMLElement | null = $state(null);
 
 	function togglePinned() {
@@ -84,10 +90,10 @@
 		selection?.toggle(conversationId);
 	}
 
-	function requestDeleteOnceMenuCloses() {
-		if (!deleteChosen) return;
-		deleteChosen = false;
-		onRequestDelete?.();
+	function runDeferredMenuAction() {
+		const action = actionAfterMenuCloses;
+		actionAfterMenuCloses = undefined;
+		action?.();
 	}
 	function openMenuAt({ x, y }: PagePoint) {
 		trigger?.dispatchEvent(
@@ -260,7 +266,7 @@
 		{#if contextMenuUsed}
 			<ContextMenu.Content
 				class="w-48"
-				onCloseAutoFocus={requestDeleteOnceMenuCloses}
+				onCloseAutoFocus={runDeferredMenuAction}
 			>
 				<ContextMenu.Item onSelect={togglePinned}>
 					{#if conversation.data.pinned}
@@ -280,10 +286,24 @@
 						{t("chat.conversations.row.actions.mute")}
 					{/if}
 				</ContextMenu.Item>
+				{#if onToggleArchive}
+					<ContextMenu.Item
+						onSelect={() =>
+							(actionAfterMenuCloses = onToggleArchive)}
+					>
+						{#if archived}
+							<ArrowUUpLeftIcon class="size-5" />
+							{t("chat.conversations.archive.restore")}
+						{:else}
+							<ArchiveIcon class="size-5" />
+							{t("chat.conversations.archive.action")}
+						{/if}
+					</ContextMenu.Item>
+				{/if}
 				<ContextMenu.Separator />
 				<ContextMenu.Item
 					variant="destructive"
-					onSelect={() => (deleteChosen = true)}
+					onSelect={() => (actionAfterMenuCloses = onRequestDelete)}
 				>
 					<TrashIcon class="size-5" />
 					{t("common.actions.delete")}

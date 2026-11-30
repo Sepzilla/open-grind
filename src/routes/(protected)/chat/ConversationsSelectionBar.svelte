@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ArchiveIcon from "phosphor-svelte/lib/ArchiveIcon";
+	import ArrowUUpLeftIcon from "phosphor-svelte/lib/ArrowUUpLeftIcon";
 	import BellIcon from "phosphor-svelte/lib/BellIcon";
 	import BellSimpleSlashIcon from "phosphor-svelte/lib/BellSimpleSlashIcon";
 	import DotsThreeVerticalIcon from "phosphor-svelte/lib/DotsThreeVerticalIcon";
@@ -20,16 +22,20 @@
 		count,
 		allPinned,
 		allMuted,
+		archived = false,
 		onPin,
 		onMute,
+		onToggleArchive,
 		onDelete,
 		onClose,
 	}: {
 		count: number;
 		allPinned: boolean;
 		allMuted: boolean;
+		archived?: boolean;
 		onPin: () => void;
 		onMute: () => void;
+		onToggleArchive?: () => void;
 		onDelete: () => void;
 		onClose: () => void;
 	} = $props();
@@ -39,36 +45,48 @@
 
 	const collapsed = below("selection-bar-collapse");
 
-	const actions = $derived([
-		{
-			key: "pin" as const,
-			label: allPinned
-				? t("chat.conversations.selectionBar.actions.unpin")
-				: t("chat.conversations.selectionBar.actions.pin"),
-			icon: allPinned ? PushPinSlashIcon : PushPinIcon,
-			weight: "fill" as const,
-			destructive: false,
-			onSelect: onPin,
-		},
-		{
-			key: "mute" as const,
-			label: allMuted
-				? t("chat.conversations.selectionBar.actions.unmute")
-				: t("chat.conversations.selectionBar.actions.mute"),
-			icon: allMuted ? BellIcon : BellSimpleSlashIcon,
-			weight: "fill" as const,
-			destructive: false,
-			onSelect: onMute,
-		},
-		{
-			key: "delete" as const,
-			label: t("chat.conversations.selectionBar.actions.delete"),
-			icon: TrashIcon,
-			weight: undefined,
-			destructive: true,
-			onSelect: onDelete,
-		},
-	]);
+	const actions = $derived(
+		[
+			{
+				key: "pin" as const,
+				label: allPinned
+					? t("chat.conversations.selectionBar.actions.unpin")
+					: t("chat.conversations.selectionBar.actions.pin"),
+				icon: allPinned ? PushPinSlashIcon : PushPinIcon,
+				weight: "fill" as const,
+				destructive: false,
+				onSelect: onPin,
+			},
+			{
+				key: "mute" as const,
+				label: allMuted
+					? t("chat.conversations.selectionBar.actions.unmute")
+					: t("chat.conversations.selectionBar.actions.mute"),
+				icon: allMuted ? BellIcon : BellSimpleSlashIcon,
+				weight: "fill" as const,
+				destructive: false,
+				onSelect: onMute,
+			},
+			{
+				key: "archive" as const,
+				label: archived
+					? t("chat.conversations.archive.restoreSelected")
+					: t("chat.conversations.archive.archiveSelected"),
+				icon: archived ? ArrowUUpLeftIcon : ArchiveIcon,
+				weight: undefined,
+				destructive: false,
+				onSelect: onToggleArchive,
+			},
+			{
+				key: "delete" as const,
+				label: t("chat.conversations.selectionBar.actions.delete"),
+				icon: TrashIcon,
+				weight: undefined,
+				destructive: true,
+				onSelect: onDelete,
+			},
+		].filter((action) => action.onSelect !== undefined),
+	);
 
 	const toolbar = new RovingFocusState({
 		keys: () => ["exit", ...actions.map(({ key }) => key)],

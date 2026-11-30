@@ -3,6 +3,7 @@ import { goto } from "$app/navigation";
 import { clearAccountCaches } from "#lib/api/account-caches.ts";
 import { callMethod } from "#lib/api/methods.ts";
 import { clearAccountPreferences } from "#lib/app-data/preferences.svelte.ts";
+import { clearStoredChatArchives } from "#lib/chat/conversation-archive.svelte.ts";
 import { inboxLastViewed } from "#lib/chat/inbox-last-viewed.svelte.ts";
 import { tapsLastViewed } from "#lib/interest/taps-last-viewed.ts";
 import {
@@ -42,6 +43,7 @@ export async function signOut({
 export async function clearAccountState(): Promise<void> {
 	for (const marker of [inboxLastViewed, tapsLastViewed])
 		marker.clearStored();
+	clearStoredChatArchives();
 	clearAccountCaches();
 
 	if (!__DEMO__ && pushAvailableHere()) {
