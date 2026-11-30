@@ -1,3 +1,11 @@
+open-grind (0.1.0-rc.2.fork.3) beta; urgency=medium
+
+  Android test prerelease for the Sepzilla fork.
+
+  - Archive chats from the inbox and restore them from Archived.
+
+ -- Sepzilla <https://github.com/Sepzilla>  Mon, 30 Nov 2026 10:47:08 -0700
+
 open-grind (0.1.0-rc.2.fork.2) beta; urgency=medium
 
   Android test prerelease for the Sepzilla fork.

@@ -1,0 +1,1 @@
+Archive chats from the inbox and restore them from Archived.
