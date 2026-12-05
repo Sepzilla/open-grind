@@ -1,3 +1,11 @@
+open-grind (0.1.0-rc.2.fork.4) beta; urgency=medium
+
+  Android test prerelease for the Sepzilla fork.
+
+  - Fix archive loading on short screens and confirm when chats are archived or restored.
+
+ -- Sepzilla <https://github.com/Sepzilla>  Fri, 04 Dec 2026 20:24:03 -0700
+
 open-grind (0.1.0-rc.2.fork.3) beta; urgency=medium
 
   Android test prerelease for the Sepzilla fork.
