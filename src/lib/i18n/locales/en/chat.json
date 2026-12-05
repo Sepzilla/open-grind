@@ -142,10 +142,14 @@
 		"archive": {
 			"title": "Archived",
 			"empty": "No Archived Chats",
+			"emptyTouch": "In the Inbox, touch and hold a chat, then choose Archive selected.",
+			"emptyMenu": "In the Inbox, open a chat’s actions and choose Archive.",
 			"action": "Archive",
 			"restore": "Restore to Inbox",
 			"archiveSelected": "Archive selected",
 			"restoreSelected": "Restore selected to Inbox",
+			"moved": "Moved to Archived",
+			"restored": "Restored to Inbox",
 			"archiveFailed": "Couldn’t archive chats",
 			"restoreFailed": "Couldn’t restore archived chats"
 		},

@@ -6,6 +6,7 @@
 	import * as Empty from "#lib/components/ui/empty/index.ts";
 	import { t } from "#lib/i18n/index.ts";
 	import Rich from "#lib/i18n/Rich.svelte";
+	import { below } from "#lib/util/breakpoints.svelte.ts";
 
 	let {
 		filtered = false,
@@ -15,6 +16,7 @@
 	const Icon = $derived(
 		archived ? ArchiveIcon : filtered ? FunnelIcon : ChatCircleSlashIcon,
 	);
+	const mobile = below("split");
 </script>
 
 <Empty.Root>
@@ -24,6 +26,11 @@
 		</Empty.Media>
 		{#if archived}
 			<Empty.Title>{t("chat.conversations.archive.empty")}</Empty.Title>
+			<Empty.Description>
+				{mobile.current
+					? t("chat.conversations.archive.emptyTouch")
+					: t("chat.conversations.archive.emptyMenu")}
+			</Empty.Description>
 		{:else if filtered}
 			<Empty.Title>{t("common.filters.noResults")}</Empty.Title>
 			<Empty.Description>
