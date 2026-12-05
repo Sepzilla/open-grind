@@ -21,6 +21,14 @@
 	} = $props();
 </script>
 
+{#snippet sentinel()}
+	<PagingSentinel
+		{paging}
+		data-slot="conversation-paging-sentinel"
+		class="h-0"
+	/>
+{/snippet}
+
 <div role="status" class="sr-only">
 	{paging.running
 		? t("chat.conversations.a11y.loadingMore")
@@ -32,6 +40,9 @@
 	<EmptyConversationsList {filtered} {archived} />
 {/if}
 {#if hasMore}
+	{#if listEmpty}
+		{@render sentinel()}
+	{/if}
 	{#if paging.failure}
 		<div class={["flex", { "flex-1": listEmpty }]}>
 			<ApiErrorDisplay
@@ -45,5 +56,7 @@
 			<Skeleton class="h-24.5 w-full shrink-0" />
 		{/each}
 	{/if}
-	<PagingSentinel {paging} class="h-0" />
+	{#if !listEmpty}
+		{@render sentinel()}
+	{/if}
 {/if}

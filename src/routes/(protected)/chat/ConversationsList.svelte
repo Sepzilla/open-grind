@@ -2,6 +2,7 @@
 	import { afterNavigate } from "$app/navigation";
 	import { page } from "$app/state";
 	import { onDestroy, tick } from "svelte";
+	import { toast } from "svelte-sonner";
 
 	import { getConversations } from "#lib/chat/conversations-context.svelte.ts";
 	import ApiErrorDisplay from "#lib/components/feedback/ApiErrorDisplay.svelte";
@@ -243,20 +244,24 @@
 		const archived = !conversations.showingArchive;
 		if (!conversations.archive.set(conversationIds, archived)) return;
 		exitSelection();
+		toast.success(
+			t(
+				archived
+					? "chat.conversations.archive.moved"
+					: "chat.conversations.archive.restored",
+			),
+		);
 		if (!byKeyboard) return;
 		await tick();
-		if (focusIsLost()) {
-			const neighbor = entries.at(
-				Math.min(firstMoved, entries.length - 1),
-			);
-			if (neighbor) focusConversationLink(neighbor.data.conversationId);
-			else
-				container?.parentElement
-					?.querySelector<HTMLElement>(
-						'[data-slot="chat-archive-toggle"]',
-					)
-					?.focus();
-		}
+		if (!focusIsLost()) return;
+		const neighbor = entries.at(Math.min(firstMoved, entries.length - 1));
+		if (neighbor) focusConversationLink(neighbor.data.conversationId);
+		else
+			container?.parentElement
+				?.querySelector<HTMLElement>(
+					'[data-slot="chat-archive-toggle"]',
+				)
+				?.focus();
 	}
 
 	function requestDelete(conversationIds: string[]) {

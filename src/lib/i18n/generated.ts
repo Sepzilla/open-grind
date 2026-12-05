@@ -279,9 +279,13 @@ export interface Messages {
 	"chat.conversations.archive.archiveFailed": undefined;
 	"chat.conversations.archive.archiveSelected": undefined;
 	"chat.conversations.archive.empty": undefined;
+	"chat.conversations.archive.emptyMenu": undefined;
+	"chat.conversations.archive.emptyTouch": undefined;
+	"chat.conversations.archive.moved": undefined;
 	"chat.conversations.archive.restore": undefined;
 	"chat.conversations.archive.restoreFailed": undefined;
 	"chat.conversations.archive.restoreSelected": undefined;
+	"chat.conversations.archive.restored": undefined;
 	"chat.conversations.archive.title": undefined;
 	"chat.conversations.empty.filteredDescription": undefined;
 	"chat.conversations.empty.title": undefined;

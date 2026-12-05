@@ -91,6 +91,11 @@ describe("ConversationsPagingTail", () => {
 		const { container } = mount({ listEmpty: true });
 
 		expect(skeletonCount(container)).toBe(8);
+		expect(
+			container.querySelector(
+				'[data-slot="conversation-paging-sentinel"] + [data-slot="skeleton"]',
+			),
+		).not.toBeNull();
 	});
 
 	it("leaves a settled list alone when there is nothing more to load", async () => {
