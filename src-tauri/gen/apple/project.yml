@@ -38,8 +38,8 @@ targets:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "12040"
+        CFBundleShortVersionString: 0.2.0
+        CFBundleVersion: "198000"
     entitlements:
       path: open-grind_iOS/open-grind_iOS.entitlements
     scheme:
