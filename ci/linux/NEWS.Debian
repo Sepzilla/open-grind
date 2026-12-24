@@ -1,3 +1,12 @@
+open-grind (0.2.0-beta.2) beta; urgency=medium
+
+  Android test prerelease for the Sepzilla fork.
+
+  - Recover complete local album items from interrupted saves and the
+    current session under Me → Saved Albums.
+
+ -- Sepzilla <https://github.com/Sepzilla>  Wed, 23 Dec 2026 21:48:03 -0700
+
 open-grind (0.2.0-beta) beta; urgency=medium
 
   Android test prerelease for the Sepzilla fork.

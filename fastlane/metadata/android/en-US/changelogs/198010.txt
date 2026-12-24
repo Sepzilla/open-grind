@@ -1,0 +1,1 @@
+Use Me → Saved Albums → Restore cached albums to recover complete files from interrupted saves and the current session. Scans work offline, skip deleted copies and avoid duplicates.
