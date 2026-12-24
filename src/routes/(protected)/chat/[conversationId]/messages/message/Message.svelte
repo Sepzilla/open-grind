@@ -341,8 +341,9 @@
 		{:else if message.type === "Album" || message.type === "ExpiringAlbum" || message.type === "ExpiringAlbumV2"}
 			<AlbumMessage
 				message={message.body}
-				downloadable={message.type === "Album"}
+				downloadable={message.type === "Album" && !message.unsent}
 				senderId={message.senderId}
+				timestamp={message.timestamp}
 			/>
 		{:else if message.type === "AlbumContentReply" || message.type === "AlbumContentReaction"}
 			<AlbumContentMessage message={message.body} />

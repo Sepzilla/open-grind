@@ -155,3 +155,25 @@ it("opens offline from the library and deletes only after confirmation", async (
 		await screen.findByText("Albums saved from chats will appear here."),
 	).toBeTruthy();
 });
+
+it("restores an empty library and immediately opens the recovered copy offline", async () => {
+	invoke
+		.mockResolvedValueOnce([])
+		.mockResolvedValueOnce({ albums: [saved], restored: 2, failed: 0 })
+		.mockResolvedValueOnce({ albums: [saved], restored: 0, failed: 0 });
+	render(SavedPage, { props: { data: { ourProfileId: 1 }, params: {} } });
+	await screen.findByText("Albums saved from chats will appear here.");
+	const button = screen.getByRole("button", {
+		name: "Restore cached albums",
+	});
+	await fireEvent.click(button);
+	expect(await screen.findByText("Restored 2 items.")).toBeTruthy();
+	await openSaved();
+	await fireEvent.click(button);
+	expect(
+		await screen.findByText("No additional cached items found."),
+	).toBeTruthy();
+	expect(
+		screen.getAllByRole("button", { name: /Open saved copy/ }),
+	).toHaveLength(1);
+});

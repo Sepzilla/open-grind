@@ -225,3 +225,97 @@ it("keeps a received album queued for retry if the library cannot be read", asyn
 	library.retry();
 	await vi.waitFor(() => expect(library.albums).toEqual([saved]));
 });
+
+const viewed = {
+	...response,
+	hasUnseenContent: false,
+	sharedCount: 1,
+	createdAt: "2026-01-01T00:00:00",
+	updatedAt: "2026-01-01T00:00:00",
+	content: [
+		photo,
+		video,
+		{ ...video, contentId: 3, remainingViews: 1 },
+		{ ...photo, contentId: 4, processing: true },
+	].map((item) => ({
+		...item,
+		thumbUrl: item.url,
+		coverUrl: null,
+		statusId: 1,
+		rejectionId: null,
+	})),
+};
+
+it("restores eligible viewed items locally with auto-save off and respects account deletions", async () => {
+	const library = new SavedAlbums(1);
+	library.setEnabled(false);
+	library.remember(viewed, 2, 1000);
+	library.remember({ ...viewed, albumId: 8 }, 2, 1000);
+	library.remember({ ...viewed, albumId: 9, albumViewable: false }, 2, 1000);
+	library.remember({ ...viewed, albumId: 10 }, 3, 1000);
+	localStorage.setItem("saved-albums:1:2-8", "1010");
+	localStorage.setItem("saved-albums:3:2-7", "1010");
+	invoke
+		.mockResolvedValueOnce([])
+		.mockResolvedValueOnce({ albums: [saved], restored: 2, failed: 0 });
+	await library.restore();
+	expect(invoke).toHaveBeenLastCalledWith("restore_cached_albums", {
+		profileId: 1,
+		deleted: ["2-8"],
+		candidates: [
+			{
+				ownerId: 2,
+				albumId: 7,
+				name: "Trip",
+				timestamp: 1000,
+				files: [photo, video],
+			},
+		],
+	});
+	expect(library.albums).toEqual([saved]);
+	expect(library.recovery).toEqual({ restored: 2, failed: 0 });
+	expect(getAlbumContent).not.toHaveBeenCalled();
+	expect(getConversationMessages).not.toHaveBeenCalled();
+});
+
+it("does not replace the library on a failed scan and permits a retry", async () => {
+	const library = new SavedAlbums(1);
+	invoke
+		.mockResolvedValueOnce([saved])
+		.mockRejectedValueOnce(new Error("disk"))
+		.mockResolvedValueOnce({ albums: [saved], restored: 0, failed: 0 });
+	await expect(library.restore()).rejects.toThrow("disk");
+	expect(library.restoring).toBe(false);
+	expect(library.albums).toEqual([saved]);
+	await library.restore();
+	expect(library.recovery).toEqual({ restored: 0, failed: 0 });
+});
+
+it("runs one scan at a time and discards results after logout", async () => {
+	const library = new SavedAlbums(1);
+	const pending = deferred<{
+		albums: (typeof saved)[];
+		restored: number;
+		failed: number;
+	}>();
+	invoke.mockResolvedValueOnce([]).mockReturnValueOnce(pending.promise);
+	await library.load();
+	const scan = library.restore();
+	await library.restore();
+	expect(invoke).toHaveBeenCalledTimes(2);
+	library.destroy();
+	pending.resolve({ albums: [saved], restored: 2, failed: 0 });
+	await scan;
+	expect(library.albums).toEqual([]);
+	expect(library.recovery).toBeNull();
+});
+
+it("lets auto-save finish a recovered subset on the next eligible share", async () => {
+	const library = new SavedAlbums(1);
+	invoke.mockResolvedValueOnce([
+		{ ...saved, files: saved.files.slice(0, 1), partial: true },
+	]);
+	library.receive([share()]);
+	await vi.waitFor(() => expect(library.albums).toEqual([saved]));
+	expect(getAlbumContent).toHaveBeenCalledWith(7);
+});

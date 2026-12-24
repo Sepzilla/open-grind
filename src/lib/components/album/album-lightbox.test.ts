@@ -254,3 +254,17 @@ describe("albumPhotoRenewal", () => {
 		expect(refresh).not.toHaveBeenCalled();
 	});
 });
+
+it("identifies original media on both initial viewing and a slide cache hit", async () => {
+	const photo = readyItem({ contentId: 1, contentType: "image/jpeg" });
+	serveAlbum([photo]);
+	const remember = vi.fn();
+	await loadAlbumSlides(ALBUM_ID, remember);
+	await loadAlbumSlides(ALBUM_ID, remember);
+	expect(remember).toHaveBeenCalledTimes(2);
+	expect(remember).toHaveBeenLastCalledWith({
+		albumId: ALBUM_ID,
+		content: [photo],
+	});
+	expect(api.getAlbumContent).toHaveBeenCalledOnce();
+});

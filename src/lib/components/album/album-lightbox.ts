@@ -52,7 +52,10 @@ export function albumReplyTarget({
 const SLIDES_TTL_MS = 5 * 60 * 1000;
 const UNMEASURED: MediaDimensions = { width: 1080, height: 1080 };
 
-const slidesByAlbum = new Map<number, { slides: AlbumSlide[]; at: number }>();
+const slidesByAlbum = new Map<
+	number,
+	{ slides: AlbumSlide[]; at: number; album: AlbumContentResponse }
+>();
 const forgetCountByAlbum = new Map<number, number>();
 
 registerAccountCache({ reset: () => slidesByAlbum.clear() });
@@ -66,9 +69,13 @@ export function forgetAlbumSlides(albumId: number): void {
 	forgetCountByAlbum.set(albumId, forgetCountOf(albumId) + 1);
 }
 
-export async function loadAlbumSlides(albumId: number): Promise<AlbumSlide[]> {
+export async function loadAlbumSlides(
+	albumId: number,
+	onloaded?: (album: AlbumContentResponse) => void,
+): Promise<AlbumSlide[]> {
 	const cached = slidesByAlbum.get(albumId);
 	if (cached !== undefined && now() - cached.at < SLIDES_TTL_MS) {
+		onloaded?.(cached.album);
 		return cached.slides;
 	}
 	const epoch = accountEpoch();
@@ -90,8 +97,9 @@ export async function loadAlbumSlides(albumId: number): Promise<AlbumSlide[]> {
 	);
 	const forgottenMeanwhile =
 		!isAccountEpochCurrent(epoch) || forgetCountOf(albumId) !== forgetCount;
+	if (!forgottenMeanwhile && album.albumId === albumId) onloaded?.(album);
 	if (!forgottenMeanwhile && ready.length === album.content.length) {
-		slidesByAlbum.set(albumId, { slides, at: requestedAt });
+		slidesByAlbum.set(albumId, { slides, at: requestedAt, album });
 	}
 	return slides;
 }

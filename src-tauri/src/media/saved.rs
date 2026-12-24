@@ -1,3 +1,5 @@
+pub mod recovery;
+
 use std::io::{ErrorKind, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -20,7 +22,7 @@ use super::transfer::{io_error, Transfer};
 // Serialize local mutations. Playback only reads committed manifests.
 static WRITER: Mutex<()> = Mutex::const_new(());
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedAlbum {
 	album_id: u64,
@@ -28,9 +30,11 @@ pub struct SavedAlbum {
 	name: Option<String>,
 	timestamp: u64,
 	files: Vec<SavedFile>,
+	#[serde(default)]
+	partial: bool,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SavedFile {
 	content_id: u64,
@@ -93,12 +97,20 @@ fn folder(root: &Path, owner: u64, album: u64) -> PathBuf {
 	root.join(format!("{owner}-{album}"))
 }
 
+async fn create_folder(dir: &Path) -> std::io::Result<()> {
+	let mut builder = fs::DirBuilder::new();
+	builder.recursive(true);
+	#[cfg(unix)]
+	builder.mode(0o700);
+	builder.create(dir).await
+}
+
 async fn manifest(dir: &Path) -> std::io::Result<SavedAlbum> {
 	let bytes = fs::read(dir.join("album.json")).await?;
 	Ok(serde_json::from_slice(&bytes)?)
 }
 
-async fn list(root: &Path) -> std::io::Result<Vec<SavedAlbum>> {
+async fn folders(root: &Path) -> std::io::Result<Vec<(u64, u64)>> {
 	let mut entries = match fs::read_dir(root).await {
 		Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
 		result => result?,
@@ -118,35 +130,38 @@ async fn list(root: &Path) -> std::io::Result<Vec<SavedAlbum>> {
 		if dir != folder(root, owner, id) {
 			continue;
 		}
-		match manifest(&dir).await {
-			Ok(album) if album.owner_id == owner && album.album_id == id => {
-				// A crash while adding new files must not leave unlisted media behind.
-				let mut files = fs::read_dir(&dir).await?;
-				while let Some(file) = files.next_entry().await? {
-					let name = file.file_name();
-					let Some(content) =
-						name.to_str().and_then(|s| s.parse::<u64>().ok())
-					else {
-						continue;
-					};
-					if !album
-						.files
-						.iter()
-						.any(|item| item.content_id == content)
-					{
-						let _ = fs::remove_file(file.path()).await;
-					}
-				}
-				let _ = fs::remove_file(dir.join("pending.json")).await;
-				if !album.files.is_empty() {
-					albums.push(album);
-				}
+		albums.push((owner, id));
+	}
+	Ok(albums)
+}
+
+// Return only playable files, retaining expected sizes for repairs on disk.
+async fn available(dir: &Path, mut album: SavedAlbum) -> SavedAlbum {
+	let mut valid = Vec::new();
+	for item in album.files {
+		if recovery::present(dir, &item).await {
+			valid.push(item);
+		} else {
+			album.partial = true;
+		}
+	}
+	album.files = valid;
+	album
+}
+
+// Listing must be read-only. Orphaned files may still be recoverable.
+async fn list(root: &Path) -> std::io::Result<Vec<SavedAlbum>> {
+	let mut albums = Vec::new();
+	for (owner, id) in folders(root).await? {
+		let dir = folder(root, owner, id);
+		if let Ok(album) = manifest(&dir).await {
+			if album.owner_id != owner || album.album_id != id {
+				continue;
 			}
-			Err(e) if e.kind() == ErrorKind::NotFound => {
-				// An interrupted first download has no committed manifest.
-				let _ = fs::remove_dir_all(dir).await;
+			let album = available(&dir, album).await;
+			if !album.files.is_empty() {
+				albums.push(album);
 			}
-			_ => continue,
 		}
 	}
 	Ok(albums)
@@ -201,11 +216,7 @@ pub async fn save_local_album(
 		return Err(MediaError::NotMedia.into());
 	}
 	let dir = folder(&root, album.owner_id, album.album_id);
-	let mut builder = fs::DirBuilder::new();
-	builder.recursive(true);
-	#[cfg(unix)]
-	builder.mode(0o700);
-	builder.create(&dir).await.map_err(io_error)?;
+	create_folder(&dir).await.map_err(io_error)?;
 	let mut saved = match manifest(&dir).await {
 		Ok(previous)
 			if previous.owner_id == album.owner_id
@@ -218,33 +229,44 @@ pub async fn save_local_album(
 			owner_id: album.owner_id,
 			name: None,
 			timestamp: 0,
+			partial: false,
 			files: Vec::new(),
 		},
 		_ => return Err(MediaError::NotMedia.into()),
 	};
-	let mut created = Vec::new();
+	let mut unfinished = None;
 	let result = async {
 		for item in album.files {
 			let target = item.target()?;
-			if saved.files.iter().any(|f| f.content_id == item.content_id) {
-				continue;
+			if let Some(old) =
+				saved.files.iter().find(|f| f.content_id == item.content_id)
+			{
+				if recovery::present(&dir, old).await {
+					continue;
+				}
+				saved.files.retain(|f| f.content_id != item.content_id);
 			}
 			account_dir(&app, profile_id)?;
 			let transfer =
 				Transfer::open(&app, target, &item.content_type).await?;
 			let content_type = transfer.mime_type.to_owned();
 			let path = dir.join(item.content_id.to_string());
-			let file = File::create(&path).await.map_err(io_error)?;
-			created.push(path);
+			let staging = dir.join(format!("{}.part", uuid::Uuid::new_v4()));
+			let file = File::create_new(&staging).await.map_err(io_error)?;
+			unfinished = Some(staging.clone());
 			let size = transfer.write(file).await?;
+			// An interrupted or failed transfer never replaces a complete local file.
+			fs::rename(&staging, &path).await.map_err(io_error)?;
+			unfinished = None;
 			saved.files.push(SavedFile {
 				content_id: item.content_id,
 				content_type,
 				size,
 			});
 		}
-		if album.timestamp >= saved.timestamp {
+		if saved.partial || album.timestamp >= saved.timestamp {
 			saved.timestamp = album.timestamp;
+			saved.partial = false;
 			saved.name = album.name;
 		}
 		account_dir(&app, profile_id)?;
@@ -252,14 +274,16 @@ pub async fn save_local_album(
 	}
 	.await;
 	if let Err(error) = result {
-		for path in created {
+		if let Some(path) = unfinished {
 			let _ = fs::remove_file(path).await;
 		}
-		let _ = fs::remove_file(dir.join("pending.json")).await;
+		// Leave complete files and any recovery manifest for a later scan.
 		let _ = fs::remove_dir(&dir).await;
 		return Err(error.into());
 	}
-	Ok(saved)
+	let visible = available(&dir, saved).await;
+	account_dir(&app, profile_id)?;
+	Ok(visible)
 }
 
 async fn commit(dir: &Path, album: &SavedAlbum) -> std::io::Result<()> {
@@ -293,6 +317,9 @@ pub(super) async fn serve<R: Runtime>(
 			return None;
 		}
 		let item = saved.files.into_iter().find(|f| f.content_id == content)?;
+		if !recovery::present(&dir, &item).await {
+			return None;
+		}
 		let file = File::open(dir.join(content.to_string())).await.ok()?;
 		if file.metadata().await.ok()?.len() != item.size {
 			return None;
@@ -407,14 +434,13 @@ mod tests {
 		let path = dir.join("3");
 		fs::write(&path, b"abcdef").await.unwrap();
 		assert!(list(&account).await.unwrap().is_empty());
-		assert!(!path.exists());
-		fs::create_dir_all(&dir).await.unwrap();
-		fs::write(&path, b"abcdef").await.unwrap();
+		assert!(path.exists());
 		let album = SavedAlbum {
 			album_id: 901,
 			owner_id: 7,
 			name: None,
 			timestamp: 100,
+			partial: false,
 			files: vec![SavedFile {
 				content_id: 3,
 				content_type: "video/mp4".into(),
@@ -427,8 +453,8 @@ mod tests {
 		assert!(list(&root.join("43")).await.unwrap().is_empty());
 		let albums = list(&account).await.unwrap();
 		assert_eq!(albums.len(), 1);
-		assert!(!dir.join("4").exists());
-		assert!(!dir.join("pending.json").exists());
+		assert!(dir.join("4").exists());
+		assert!(dir.join("pending.json").exists());
 		let item = &albums[0].files[0];
 		for (range, head, status, expected) in [
 			(None, false, 200, "abcdef"),

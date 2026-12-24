@@ -311,6 +311,7 @@ pub fn run() {
             media::media_failure,
             media::saved::save_local_album,
             media::saved::list_saved_albums,
+            media::saved::recovery::restore_cached_albums,
             media::saved::delete_saved_album,
             #[cfg(target_os = "android")]
             media::save_viewer_photo,

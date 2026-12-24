@@ -46,6 +46,14 @@
 		}
 	}
 
+	async function restore() {
+		try {
+			await library.restore();
+		} catch (error) {
+			showErrorToast({ label: t("media.saved.restoreFailed"), error });
+		}
+	}
+
 	async function remove(album: SavedAlbum) {
 		deleting = true;
 		try {
@@ -64,6 +72,36 @@
 	description={t("media.saved.description")}
 	bind:checked={() => library.enabled, toggle}
 />
+<section class="flex flex-wrap items-center gap-3 rounded-xl border p-4">
+	<div
+		class="min-w-40 flex-1 text-sm text-muted-foreground"
+		aria-live="polite"
+	>
+		{#if library.restoring}
+			{t("media.saved.restoring")}
+		{:else if library.recovery}
+			{#if library.recovery.restored}
+				{t("media.saved.restored", {
+					count: library.recovery.restored,
+				})}
+			{:else if !library.recovery.failed}
+				{t("media.saved.noneFound")}
+			{/if}
+			{#if library.recovery.failed}{t(
+					"media.saved.restoreIncomplete",
+				)}{/if}
+		{:else}
+			{t("media.saved.restoreHelp")}
+		{/if}
+	</div>
+	<Button
+		variant="outline"
+		disabled={library.restoring || !!library.pending || deleting}
+		onclick={restore}
+	>
+		{#if library.restoring}<Spinner />{/if}{t("media.saved.restore")}
+	</Button>
+</section>
 {#if library.loadFailed || library.failed}
 	<div
 		role="alert"
@@ -136,7 +174,7 @@
 						variant="ghost"
 						size="icon"
 						aria-label={`${t("media.saved.remove")} · ${name}`}
-						disabled={deleting}
+						disabled={deleting || library.restoring}
 						onclick={() => {
 							selected = album;
 							confirming = true;

@@ -2,7 +2,10 @@ import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { SvelteMap } from "svelte/reactivity";
 
 import { accountScoped } from "#lib/api/account-caches.ts";
-import { getAlbumContent } from "#lib/api/messaging/albums.ts";
+import {
+	type AlbumContentResponse,
+	getAlbumContent,
+} from "#lib/api/messaging/albums.ts";
 import { getConversationMessages } from "#lib/api/messaging/messages.ts";
 import { SeenMessages } from "#lib/chat/seen-messages.ts";
 import {
@@ -17,6 +20,7 @@ export type SavedAlbum = {
 	ownerId: number;
 	albumId: number;
 	name: string | null;
+	partial?: boolean;
 	timestamp: number;
 	files: { contentId: number; contentType: string; size: number }[];
 };
@@ -45,11 +49,40 @@ export function savedSlides(
 
 const keyOf = (ownerId: number, albumId: number) => `${ownerId}-${albumId}`;
 
+function candidateFor(album: AlbumContentResponse, timestamp: number) {
+	const files = album.content
+		.filter(canDownloadAlbumSlide)
+		.map(({ contentId, contentType, url, processing, remainingViews }) => ({
+			contentId,
+			contentType,
+			url,
+			processing,
+			remainingViews,
+		}));
+	return {
+		albumId: album.albumId,
+		ownerId: album.profileId,
+		timestamp,
+		name: album.albumName,
+		files,
+	};
+}
+
+type RecoveryReport = {
+	albums: SavedAlbum[];
+	restored: number;
+	failed: number;
+};
+
 export class SavedAlbums {
 	readonly profileId: number;
 	#prefix: string;
 	#entries = new SvelteMap<string, SavedAlbum>();
 	#loaded?: Promise<void>;
+	// Metadata only. The native cache owns the bytes and may evict them at any time.
+	#candidates = new SvelteMap<string, ReturnType<typeof candidateFor>>();
+	restoring = $state(false);
+	recovery = $state<Pick<RecoveryReport, "restored" | "failed"> | null>(null);
 	#destroyed = false;
 	#scanned = new SeenMessages({ capacity: 100 });
 	#jobs = new SvelteMap<string, () => Promise<void>>();
@@ -127,6 +160,8 @@ export class SavedAlbums {
 				albumId,
 			});
 			this.#entries.delete(key);
+			this.#candidates.delete(key);
+			this.recovery = null;
 			this.#failed.delete(key);
 		} catch (error) {
 			if (previous === null) localStorage.removeItem(this.#prefix + key);
@@ -180,8 +215,11 @@ export class SavedAlbums {
 		await this.load();
 		if (!this.enabled || this.#destroyed) return;
 		if (!this.loaded) throw new Error("Saved albums unavailable");
+		const existing = this.find(ownerId, albumId);
 		if (
-			(this.find(ownerId, albumId)?.timestamp ?? -1) >= timestamp ||
+			(existing &&
+				!existing.partial &&
+				existing.timestamp >= timestamp) ||
 			this.#deleted(key, timestamp)
 		)
 			return;
@@ -189,42 +227,88 @@ export class SavedAlbums {
 		if (
 			!this.enabled ||
 			this.#destroyed ||
-			!album.albumViewable ||
 			album.albumId !== albumId ||
 			album.profileId !== ownerId ||
 			this.#deleted(key, timestamp)
 		)
 			return;
-		const files = album.content
-			.filter(canDownloadAlbumSlide)
-			.map(
-				({
-					contentId,
-					contentType,
-					url,
-					processing,
-					remainingViews,
-				}) => ({
-					contentId,
-					contentType,
-					url,
-					processing,
-					remainingViews,
-				}),
-			);
-		if (!files.length) return;
+		const candidate = this.remember(album, ownerId, timestamp);
+		if (!candidate) return;
 		const saved = await invoke<SavedAlbum>("save_local_album", {
 			profileId: this.profileId,
-			album: {
-				albumId,
-				ownerId,
-				name: album.albumName,
-				timestamp,
-				files,
-			},
+			album: candidate,
 		});
 		if (!this.#destroyed && !this.#deleted(key, timestamp))
 			this.#entries.set(key, saved);
+	}
+
+	remember(album: AlbumContentResponse, ownerId: number, timestamp: number) {
+		if (
+			this.#destroyed ||
+			ownerId === this.profileId ||
+			album.profileId !== ownerId
+		)
+			return;
+		const key = keyOf(ownerId, album.albumId);
+		const candidate = candidateFor(album, timestamp);
+		if (!album.albumViewable || !candidate.files.length) {
+			this.#candidates.delete(key);
+			return;
+		}
+		this.#candidates.set(key, candidate);
+		if (this.#candidates.size > 256) {
+			const oldest = this.#candidates.keys().next();
+			if (!oldest.done) this.#candidates.delete(oldest.value);
+		}
+		return candidate;
+	}
+
+	async restore() {
+		if (
+			__DEMO__ ||
+			!isTauri() ||
+			this.#destroyed ||
+			this.restoring ||
+			this.#running
+		)
+			return;
+		this.restoring = true;
+		this.recovery = null;
+		try {
+			await this.load();
+			if (this.#destroyed) return;
+			const deleted = Object.keys(localStorage)
+				.filter((k) => k.startsWith(this.#prefix))
+				.map((k) => k.slice(this.#prefix.length))
+				.filter(
+					(k) =>
+						/^\d+-\d+$/.test(k) &&
+						this.#deleted(
+							k,
+							this.#candidates.get(k)?.timestamp ??
+								this.#entries.get(k)?.timestamp ??
+								0,
+						),
+				);
+			const candidates = [...this.#candidates]
+				.filter(([key]) => !deleted.includes(key))
+				.map(([, album]) => album);
+			const { albums, restored, failed } = await invoke<RecoveryReport>(
+				"restore_cached_albums",
+				{ profileId: this.profileId, candidates, deleted },
+			);
+			if (this.#destroyed) return;
+			this.#entries.clear();
+			for (const album of albums)
+				this.#entries.set(keyOf(album.ownerId, album.albumId), album);
+			this.loaded = true;
+			this.loadFailed = false;
+			this.#loaded = Promise.resolve();
+			this.recovery = { restored, failed };
+		} finally {
+			this.restoring = false;
+			if (this.#jobs.size && !this.#destroyed) void this.#drain();
+		}
 	}
 
 	#deleted(key: string, timestamp: number) {
@@ -242,7 +326,7 @@ export class SavedAlbums {
 		if (this.#destroyed || !this.enabled || this.#jobs.has(key)) return;
 		this.#failed.delete(key);
 		this.#jobs.set(key, job);
-		if (!this.#running) void this.#drain();
+		if (!this.#running && !this.restoring) void this.#drain();
 	}
 
 	async #drain() {
@@ -261,6 +345,7 @@ export class SavedAlbums {
 
 	destroy() {
 		this.#destroyed = true;
+		this.#candidates.clear();
 		this.#entries.clear();
 		this.#jobs.clear();
 		this.#failed.clear();

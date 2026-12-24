@@ -19,10 +19,12 @@
 		message,
 		downloadable = false,
 		senderId,
+		timestamp,
 	}: {
 		message: AlbumMessage["body"];
 		downloadable?: boolean;
 		senderId: number;
+		timestamp: number;
 	} = $props();
 
 	const media = new MessageMediaState();
@@ -76,6 +78,19 @@
 		hasVideo={message.hasVideo}
 		ourAlbum={album.isOurAlbum}
 		downloadable={eligible}
+		onloaded={eligible &&
+		message.isViewable &&
+		!album.isOurAlbum &&
+		(message.ownerProfileId === null || message.ownerProfileId === senderId)
+			? (loaded) => {
+					if (loaded.albumId === message.albumId)
+						savedAlbumsFor(conversation().ourProfileId).remember(
+							loaded,
+							senderId,
+							timestamp,
+						);
+				}
+			: undefined}
 		class={className}
 		{contentClass}
 		attach={attachPreview}

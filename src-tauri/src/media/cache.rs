@@ -52,6 +52,7 @@ pub struct MediaCache {
 	entries: HashMap<String, Entry>,
 	bytes: [usize; 2],
 	clock: u64,
+	pub(super) generation: u64,
 }
 
 pub fn cache_key(url: &str) -> &str {
@@ -94,6 +95,7 @@ impl MediaCache {
 	}
 
 	pub fn clear(&mut self) {
+		self.generation += 1;
 		self.entries.clear();
 		self.bytes = [0; 2];
 	}

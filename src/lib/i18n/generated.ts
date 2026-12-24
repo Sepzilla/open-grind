@@ -736,11 +736,18 @@ export interface Messages {
 	"media.saved.empty": undefined;
 	"media.saved.failed": undefined;
 	"media.saved.loadFailed": undefined;
+	"media.saved.noneFound": undefined;
 	"media.saved.open": undefined;
 	"media.saved.remove": undefined;
 	"media.saved.removeDescription": undefined;
 	"media.saved.removeFailed": undefined;
 	"media.saved.removeTitle": undefined;
+	"media.saved.restore": undefined;
+	"media.saved.restoreFailed": undefined;
+	"media.saved.restoreHelp": undefined;
+	"media.saved.restoreIncomplete": undefined;
+	"media.saved.restored": { count: number };
+	"media.saved.restoring": undefined;
 	"media.saved.saving": undefined;
 	"media.saved.title": undefined;
 	"media.sheet.deleteDialog.description": undefined;

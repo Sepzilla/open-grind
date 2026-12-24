@@ -51,15 +51,11 @@ impl Transfer {
 				stream.status
 			)));
 		}
-		let content_type =
-			normalized_mime(stream.content_type.as_deref().unwrap_or_default());
-		let content_type = match content_type {
-			"" | "application/octet-stream" | "binary/octet-stream" => {
-				normalized_mime(album_content_type)
-			}
-			specific => specific,
-		};
-		let (extension, mime_type) = file_format(target.fetcher, content_type)?;
+		let (extension, mime_type) = media_format(
+			target.fetcher,
+			stream.content_type.as_deref(),
+			album_content_type,
+		)?;
 		Ok(Self {
 			_permit,
 			stream,
@@ -91,6 +87,20 @@ impl Transfer {
 		file.flush().await.map_err(io_error)?;
 		Ok(written)
 	}
+}
+
+pub(super) fn media_format(
+	fetcher: MediaFetcher,
+	response: Option<&str>,
+	fallback: &str,
+) -> Result<(&'static str, &'static str), MediaError> {
+	let mime = match normalized_mime(response.unwrap_or_default()) {
+		"" | "application/octet-stream" | "binary/octet-stream" => {
+			normalized_mime(fallback)
+		}
+		specific => specific,
+	};
+	file_format(fetcher, mime)
 }
 
 fn file_format(

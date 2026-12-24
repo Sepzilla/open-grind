@@ -1,7 +1,7 @@
 <script lang="ts">
 	import ImagesIcon from "phosphor-svelte/lib/ImagesIcon";
 	import VideoIcon from "phosphor-svelte/lib/VideoIcon";
-	import type { Snippet } from "svelte";
+	import { type Snippet, untrack } from "svelte";
 	import type { Attachment } from "svelte/attachments";
 	import type { ClassValue } from "svelte/elements";
 
@@ -27,6 +27,7 @@
 		ourAlbum = false,
 		downloadable,
 		localSlides,
+		onloaded,
 		label,
 		class: className,
 		contentClass,
@@ -44,6 +45,7 @@
 		ourAlbum?: boolean;
 		downloadable?: boolean;
 		localSlides?: AlbumSlide[];
+		onloaded?: Parameters<typeof loadAlbumSlides>[1];
 		label?: string;
 		class?: ClassValue;
 		contentClass?: ClassValue;
@@ -82,7 +84,14 @@
 	$effect(() => {
 		if (preview.status !== "loading") return;
 		const controller = new AbortController();
-		loadAlbumSlides(albumId)
+		const loaded = onloaded;
+		const request = loaded
+			? loadAlbumSlides(albumId, (album) => {
+					if (!controller.signal.aborted)
+						untrack(() => loaded(album));
+				})
+			: loadAlbumSlides(albumId);
+		request
 			.then((slides) => {
 				if (controller.signal.aborted) return;
 				preview =
