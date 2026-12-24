@@ -25,7 +25,10 @@ const {
 	signOutMock: vi.fn(),
 }));
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: invokeMock }));
+vi.mock("@tauri-apps/api/core", async (original) => ({
+	...(await original<typeof import("@tauri-apps/api/core")>()),
+	invoke: invokeMock,
+}));
 vi.mock("@tauri-apps/api/event", () => ({
 	listen: (name: string, handler: (event: { payload: unknown }) => void) => {
 		const handlers = listeners.get(name) ?? new Set();

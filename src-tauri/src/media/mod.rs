@@ -10,10 +10,12 @@ mod range;
 mod registry;
 mod requested;
 mod response;
+pub mod saved;
 mod session;
 mod sessioned;
 mod stream;
 mod target;
+mod transfer;
 mod upstream;
 mod windowed;
 
@@ -179,7 +181,12 @@ async fn answer<R: Runtime>(
 			.get(header::RANGE)
 			.and_then(|value| value.to_str().ok())
 			.map(str::to_owned);
-		serve(app, decode_target(request.uri().path()), range, is_head).await
+		let path = request.uri().path();
+		if path.starts_with("/s") {
+			saved::serve(app, path, range.as_deref(), is_head, false).await
+		} else {
+			serve(app, decode_target(path), range, is_head).await
+		}
 	} else {
 		refused(StatusCode::METHOD_NOT_ALLOWED)
 	};

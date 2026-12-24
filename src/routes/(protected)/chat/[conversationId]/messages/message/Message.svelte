@@ -342,6 +342,7 @@
 			<AlbumMessage
 				message={message.body}
 				downloadable={message.type === "Album"}
+				senderId={message.senderId}
 			/>
 		{:else if message.type === "AlbumContentReply" || message.type === "AlbumContentReaction"}
 			<AlbumContentMessage message={message.body} />

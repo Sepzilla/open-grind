@@ -2,6 +2,7 @@
 
 import { createContext } from "svelte";
 
+import { savedAlbumsFor } from "#lib/albums/saved-albums.svelte.ts";
 import { showErrorToast } from "#lib/api/error-toast.ts";
 import { errorUrn } from "#lib/api/error-urn.ts";
 import { markConversationAsRead } from "#lib/api/messaging/conversations.ts";
@@ -234,6 +235,7 @@ export class ConversationState {
 			});
 			if (this.#destroyed) return;
 
+			savedAlbumsFor(this.ourProfileId).receive(result.messages);
 			this.profile = result.profile;
 			this.error = null;
 
@@ -321,6 +323,7 @@ export class ConversationState {
 			});
 			void this.#conversations.markRead(this.conversationId);
 			if (this.#destroyed) return;
+			savedAlbumsFor(this.ourProfileId).receive(result.messages);
 			this.messages = removeDuplicateMessages(
 				result.messages.map(asSent),
 			);
@@ -349,6 +352,7 @@ export class ConversationState {
 				pageKey: this.pageKey,
 			});
 			if (this.#destroyed) return;
+			savedAlbumsFor(this.ourProfileId).receive(result.messages);
 			commit(() => {
 				this.messages = removeDuplicateMessages([
 					...this.messages,
@@ -509,11 +513,7 @@ export class ConversationState {
 	}
 
 	#advanceLastRead(timestamp: number | null): boolean {
-		if (timestamp === null) return false;
-		if (
-			this.lastReadTimestamp !== null &&
-			timestamp <= this.lastReadTimestamp
-		)
+		if (timestamp === null || timestamp <= (this.lastReadTimestamp ?? -1))
 			return false;
 		this.lastReadTimestamp = timestamp;
 		return true;

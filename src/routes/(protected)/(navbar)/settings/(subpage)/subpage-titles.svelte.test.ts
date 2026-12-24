@@ -27,6 +27,7 @@ const TITLES: Record<string, string> = {
 	"/account/blocked": "Blocked Users",
 	"/account/hidden": "Hidden Users",
 	"/albums": "My Albums",
+	"/saved-albums": "Saved Albums",
 	"/albums/new": "New Album",
 	"/albums/[albumId]": "Edit Album",
 	"/app": "App Settings",

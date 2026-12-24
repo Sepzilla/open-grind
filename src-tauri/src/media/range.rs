@@ -4,13 +4,13 @@ use super::cache::CachedMedia;
 use super::requested::Requested;
 use super::response::{deliver, refused, Freshness};
 
-enum Slice {
+pub(super) enum Slice {
 	Whole,
 	Part { start: usize, end: usize },
 	Unsatisfiable,
 }
 
-fn parse_range(range: Option<&str>, len: usize) -> Slice {
+pub(super) fn parse_range(range: Option<&str>, len: usize) -> Slice {
 	let total = len as u64;
 	let (first, last) = match Requested::parse(range) {
 		Requested::Whole => return Slice::Whole,

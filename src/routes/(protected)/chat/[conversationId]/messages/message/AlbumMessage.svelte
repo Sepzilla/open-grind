@@ -1,6 +1,14 @@
 <script lang="ts">
+	import {
+		savedAlbumsFor,
+		savedSlides,
+	} from "#lib/albums/saved-albums.svelte.ts";
+	import { isIndefiniteAlbum } from "#lib/components/album/album-download.ts";
+	import { readyAlbumMedia } from "#lib/components/album/album.ts";
 	import AlbumPreview from "#lib/components/album/AlbumPreview.svelte";
+	import { t } from "#lib/i18n/index.ts";
 	import type { AlbumMessage } from "#lib/model/messaging/messages.ts";
+	import { getConversationState } from "../../conversation-state.svelte";
 	import { AlbumMessageState } from "./album-message.svelte";
 	import LockedMedia from "./LockedMedia.svelte";
 	import { mediaRenewal } from "./media-renewal";
@@ -10,11 +18,32 @@
 	let {
 		message,
 		downloadable = false,
-	}: { message: AlbumMessage["body"]; downloadable?: boolean } = $props();
+		senderId,
+	}: {
+		message: AlbumMessage["body"];
+		downloadable?: boolean;
+		senderId: number;
+	} = $props();
 
 	const media = new MessageMediaState();
 	const renewMedia = mediaRenewal();
 	const album = new AlbumMessageState({ message: () => message });
+
+	const conversation = getConversationState();
+	const eligible = $derived(downloadable && isIndefiniteAlbum(message));
+	const library = $derived(
+		!album.isViewable &&
+			eligible &&
+			senderId !== conversation().ourProfileId
+			? savedAlbumsFor(conversation().ourProfileId)
+			: undefined,
+	);
+	$effect(() => {
+		void library?.load();
+	});
+	const saved = $derived(
+		library?.find(message.ownerProfileId ?? senderId, message.albumId),
+	);
 
 	const className: import("svelte/elements").ClassValue = $derived([
 		"aspect-3/4 h-auto",
@@ -29,6 +58,14 @@
 		"rounded-xl",
 		media.cornerClass,
 	]);
+	function attachPreview(element: HTMLElement) {
+		const stopMedia = media.attach(element);
+		const stopClick = singleClick(element);
+		return () => {
+			stopMedia?.();
+			stopClick?.();
+		};
+	}
 </script>
 
 {#if album.isViewable}
@@ -38,26 +75,33 @@
 		hasPhoto={message.hasPhoto}
 		hasVideo={message.hasVideo}
 		ourAlbum={album.isOurAlbum}
-		downloadable={downloadable &&
-			message.expiresAt === null &&
-			(message.viewableUntil === null ||
-				message.viewableUntil === undefined) &&
-			(message.expirationType === undefined ||
-				message.expirationType === "INDEFINITE")}
+		downloadable={eligible}
 		class={className}
 		{contentClass}
-		attach={(element) => {
-			const stopMedia = media.attach(element);
-			const stopClick = singleClick(element);
-			return () => {
-				stopMedia?.();
-				stopClick?.();
-			};
-		}}
+		attach={attachPreview}
 		onexpired={renewMedia}
 		onreply={album.canReply ? album.reply : undefined}
 		onreact={album.canReply ? album.react : undefined}
 	>
+		{@render media.adornments?.()}
+	</AlbumPreview>
+{:else if saved && library}
+	{@const slides = savedSlides(library.profileId, saved)}
+	{@const kinds = readyAlbumMedia(slides)}
+	<AlbumPreview
+		albumId={saved.albumId}
+		localSlides={slides}
+		label={t("media.saved.open")}
+		coverUrl={null}
+		hasPhoto={kinds.hasPhoto}
+		hasVideo={kinds.hasVideo}
+		class={className}
+		{contentClass}
+		attach={attachPreview}
+	>
+		<span class="absolute inset-x-2 top-1/3 text-center text-sm font-medium"
+			>{t("media.saved.copy")}</span
+		>
 		{@render media.adornments?.()}
 	</AlbumPreview>
 {:else}

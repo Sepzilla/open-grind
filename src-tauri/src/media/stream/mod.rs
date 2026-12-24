@@ -126,6 +126,39 @@ pub async fn serve_streamed_until<R: Runtime>(
 	}
 }
 
+pub(super) async fn local_video<R: Runtime>(
+	app: &AppHandle<R>,
+	mut file: tokio::fs::File,
+	content_type: String,
+	length: u64,
+	range: Option<&str>,
+) -> Response<Vec<u8>> {
+	use tokio::io::AsyncSeekExt;
+	let requested = Requested::parse(range);
+	let offset = requested.start();
+	let mut head = Head {
+		status: 200,
+		content_length: Some(length),
+		content_range: None,
+	};
+	if offset > 0 && offset < length {
+		if file.seek(std::io::SeekFrom::Start(offset)).await.is_err() {
+			return refuse(500, offset);
+		}
+		head.status = 206;
+		head.content_range =
+			Some(format!("bytes {offset}-{}/{length}", length - 1));
+	}
+	let opening = Opening {
+		key: String::new(),
+		content_type: Some(content_type),
+		head,
+		source: Source::File(file),
+		permit: None,
+	};
+	respond(app, opening, &requested).await
+}
+
 async fn respond<R: Runtime>(
 	app: &AppHandle<R>,
 	opening: Opening,
@@ -144,7 +177,7 @@ async fn respond<R: Runtime>(
 			)));
 			let tee = match opening.source {
 				Source::Live(_) => tee_capacity(placement),
-				Source::Cached(_) => None,
+				Source::Cached(_) | Source::File(_) => None,
 			};
 			let pump = Pump {
 				id,

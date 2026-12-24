@@ -21,6 +21,11 @@ export const settingsSubpages: Readonly<Record<string, SubpageRoute>> = {
 		title: "settings.subpage.titles.hidden",
 		back: "/settings/account",
 	},
+	[`${base}/saved-albums`]: {
+		title: "media.saved.title",
+		back: "/settings",
+		wide: true,
+	},
 	[`${base}/albums`]: {
 		title: "settings.subpage.titles.albums",
 		back: "/settings",

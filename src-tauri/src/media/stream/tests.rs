@@ -134,3 +134,28 @@ async fn a_head_takes_the_buffered_path() {
 	assert_eq!(header_str(&response, header::CONTENT_LENGTH), Some("6"));
 	assert_eq!(header_str(&response, STREAM_HEADER), None);
 }
+
+#[tokio::test]
+async fn a_saved_video_seeks_without_a_network_client() {
+	let app = app_without_a_client();
+	let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+	tokio::fs::write(&path, b"1234567890").await.unwrap();
+	let file = tokio::fs::File::open(&path).await.unwrap();
+	let response = local_video(
+		app.handle(),
+		file,
+		"video/mp4".into(),
+		10,
+		Some("bytes=4-"),
+	)
+	.await;
+	assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+	assert_eq!(
+		header_str(&response, header::CONTENT_RANGE),
+		Some("bytes 4-9/10")
+	);
+	let id = stream_id(&response);
+	assert_eq!(loaded_from(id, 4).await, (10, 4, b"567890".to_vec()));
+	assert!(unregister_stream(id));
+	tokio::fs::remove_file(path).await.unwrap();
+}

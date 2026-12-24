@@ -26,6 +26,7 @@
 		hasVideo,
 		ourAlbum = false,
 		downloadable,
+		localSlides,
 		label,
 		class: className,
 		contentClass,
@@ -42,6 +43,7 @@
 		hasVideo: boolean;
 		ourAlbum?: boolean;
 		downloadable?: boolean;
+		localSlides?: AlbumSlide[];
 		label?: string;
 		class?: ClassValue;
 		contentClass?: ClassValue;
@@ -72,7 +74,9 @@
 		if (preview.status !== "idle") return;
 		if (!event.currentTarget.matches(":focus-visible"))
 			event.currentTarget.blur();
-		preview = { status: "loading" };
+		preview = localSlides
+			? { status: "open", slides: localSlides }
+			: { status: "loading" };
 	}
 
 	$effect(() => {
@@ -107,6 +111,7 @@
 			albumContentId,
 			slides,
 			downloadable: downloadable ?? ourAlbum,
+			local: localSlides !== undefined,
 			onreply,
 			onreact,
 			signal: controller.signal,
@@ -126,7 +131,8 @@
 
 {#snippet content()}
 	<MediaImage
-		src={proxyMediaUrl(shownCoverUrl)}
+		src={localSlides ? coverUrl : proxyMediaUrl(shownCoverUrl)}
+		loading={localSlides ? "lazy" : undefined}
 		onload={() => (loadedCoverUrl = shownCoverUrl)}
 		{onexpired}
 		class="absolute top-0 left-0 h-full w-full rounded-[inherit]"

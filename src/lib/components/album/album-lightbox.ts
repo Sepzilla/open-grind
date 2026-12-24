@@ -143,6 +143,7 @@ export function openAlbumLightbox({
 	albumContentId,
 	slides,
 	downloadable = false,
+	local = false,
 	onreply,
 	onreact,
 	signal,
@@ -152,6 +153,7 @@ export function openAlbumLightbox({
 	albumContentId?: number;
 	slides: AlbumSlide[];
 	downloadable?: boolean;
+	local?: boolean;
 	onreply?: (reply: { slide: AlbumSlide; text: string }) => void;
 	onreact?: (slide: AlbumSlide) => void;
 	signal: AbortSignal;
@@ -228,13 +230,14 @@ export function openAlbumLightbox({
 							}
 						: undefined,
 				});
-			lightbox.on("loadError", ({ content }) => {
-				void renew({
-					index: content.index,
-					refresh: () =>
-						lightbox.pswp?.refreshSlideContent(content.index),
+			if (!local)
+				lightbox.on("loadError", ({ content }) => {
+					void renew({
+						index: content.index,
+						refresh: () =>
+							lightbox.pswp?.refreshSlideContent(content.index),
+					});
 				});
-			});
 			applyPhotoSwipeComponent(lightbox, {
 				slideAt: (index) => {
 					const slide = slides[index];

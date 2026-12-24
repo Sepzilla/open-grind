@@ -6,8 +6,19 @@ import { t } from "#lib/i18n/index.ts";
 import { mediaFileKindOf } from "#lib/platform/media-file.ts";
 import { currentPlatform } from "#lib/platform/os.ts";
 import { isProxiedMediaUrl } from "#lib/util/media.ts";
+import type { AlbumMessage } from "#lib/model/messaging/messages.ts";
 import type { LightboxItem } from "#lib/util/photoswipe/index.ts";
 import type { AlbumSlide } from "./album-lightbox";
+
+export function isIndefiniteAlbum(message: AlbumMessage["body"]) {
+	return (
+		message.expiresAt === null &&
+		(message.viewableUntil === null ||
+			message.viewableUntil === undefined) &&
+		(message.expirationType === undefined ||
+			message.expirationType === "INDEFINITE")
+	);
+}
 
 export function canDownloadAlbumSlide(
 	slide: AlbumSlide | undefined,

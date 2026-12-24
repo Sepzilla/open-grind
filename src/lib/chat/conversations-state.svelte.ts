@@ -1,7 +1,8 @@
-/* eslint max-lines: ["error", { "max": 670, "skipBlankLines": true, "skipComments": true }] -- Keep lifecycle guards with the state they protect. */
+/* eslint max-lines: ["error", { "max": 675, "skipBlankLines": true, "skipComments": true }] -- Keep lifecycle guards with the state they protect. */
 
 import { page } from "$app/state";
 
+import { savedAlbumsFor } from "#lib/albums/saved-albums.svelte.ts";
 import { showErrorToast } from "#lib/api/error-toast.ts";
 import {
 	deleteConversationForMe,
@@ -224,6 +225,8 @@ class ConversationsState {
 			return;
 		}
 		this.#seenMessages.mark(message.messageId);
+		if (counts && message.type === "Album")
+			savedAlbumsFor(this.ourProfileId).receive([message]);
 
 		if (entry) {
 			if (counts) entry.data.unreadCount += 1;
@@ -355,8 +358,7 @@ class ConversationsState {
 				}
 			}
 
-			this.#sortEntries();
-			this.#reads.readOpenChat();
+			this.#finishInboxLoad();
 			this.error = null;
 			reconciled = true;
 		} catch (error) {
@@ -424,8 +426,7 @@ class ConversationsState {
 					this.entries.unshift(incoming);
 				}
 			}
-			this.#sortEntries();
-			this.#reads.readOpenChat();
+			this.#finishInboxLoad();
 			this.error = null;
 			this.#runRequestedRefresh();
 			return true;
@@ -457,8 +458,13 @@ class ConversationsState {
 			}
 		}
 		this.nextPage = result.nextPage;
+		this.#finishInboxLoad();
+	}
+
+	#finishInboxLoad(): void {
 		this.#sortEntries();
 		this.#reads.readOpenChat();
+		savedAlbumsFor(this.ourProfileId).unread(this.entries);
 	}
 
 	refresh({ automatic = false } = {}): Promise<void> {

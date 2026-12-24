@@ -10,6 +10,7 @@
 	import AlbumsLink from "./AlbumsLink.svelte";
 	import AppSettingsLink from "./AppSettingsLink.svelte";
 	import ProfileLink from "./ProfileLink.svelte";
+	import SavedAlbumsLink from "./SavedAlbumsLink.svelte";
 	import SignOutButton from "./SignOutButton.svelte";
 	import Socials from "./Socials.svelte";
 
@@ -18,6 +19,7 @@
 	const LINK_KEYS = [
 		"profile",
 		"albums",
+		...(__DEMO__ ? [] : ["savedAlbums"]),
 		"account",
 		"app",
 		"signOut",
@@ -55,6 +57,9 @@
 					ourProfileId={data.ourProfileId}
 					{@attach links.item("albums")}
 				/>
+				{#if !__DEMO__}
+					<SavedAlbumsLink {@attach links.item("savedAlbums")} />
+				{/if}
 				<span role="separator"></span>
 				<AccountSettingsLink {@attach links.item("account")} />
 				<AppSettingsLink {@attach links.item("app")} />

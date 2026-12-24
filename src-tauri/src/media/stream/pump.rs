@@ -26,6 +26,7 @@ pub trait Chunks: Send {
 pub enum Source {
 	Live(Box<MediaStream>),
 	Cached(Bytes),
+	File(tokio::fs::File),
 }
 
 impl Chunks for Source {
@@ -34,6 +35,16 @@ impl Chunks for Source {
 			Self::Live(stream) => stream.chunk().await.map_err(|error| {
 				Fault::Upstream(without_url(error.to_string()))
 			}),
+			Self::File(file) => {
+				use tokio::io::AsyncReadExt;
+				let mut piece = vec![0; CACHED_PIECE];
+				let n = file
+					.read(&mut piece)
+					.await
+					.map_err(|e| Fault::Upstream(e.to_string()))?;
+				piece.truncate(n);
+				Ok((n > 0).then(|| Bytes::from(piece)))
+			}
 			Self::Cached(body) => Ok((!body.is_empty())
 				.then(|| body.split_to(body.len().min(CACHED_PIECE)))),
 		}

@@ -69,11 +69,26 @@ fn target_of(uri: &str) -> Option<Target> {
 
 async fn feed<R: Runtime>(app: AppHandle<R>, open: Open) {
 	let range = (open.offset > 0).then(|| format!("bytes={}-", open.offset));
-	let response = match target_of(&open.uri) {
-		Some(Target { url, fetcher }) => {
-			serve_streamed(&app, &url, fetcher, range.as_deref()).await
+	let response = if let Some(path) = open
+		.uri
+		.strip_prefix("ogmedia://localhost")
+		.filter(|path| path.starts_with("/s"))
+	{
+		super::saved::serve(
+			&app,
+			path.split(['#', '?']).next().unwrap_or(path),
+			range.as_deref(),
+			false,
+			true,
+		)
+		.await
+	} else {
+		match target_of(&open.uri) {
+			Some(Target { url, fetcher }) => {
+				serve_streamed(&app, &url, fetcher, range.as_deref()).await
+			}
+			None => refused(StatusCode::BAD_REQUEST),
 		}
-		None => refused(StatusCode::BAD_REQUEST),
 	};
 	let delivered = tauri::async_runtime::spawn_blocking(move || {
 		deliver(&response, open.offset, open.socket)

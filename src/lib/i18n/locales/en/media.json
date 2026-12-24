@@ -20,6 +20,21 @@
 			}
 		}
 	},
+	"saved": {
+		"title": "Saved Albums",
+		"copy": "Saved copy",
+		"open": "Open saved copy",
+		"auto": "Save incoming albums automatically",
+		"description": "Keeps photos and videos on this device, even after you sign out. Expiring albums and items with view limits are skipped.",
+		"empty": "Albums saved from chats will appear here.",
+		"saving": "Saving albums…",
+		"failed": "Some albums couldn’t be saved.",
+		"loadFailed": "Couldn’t load saved albums",
+		"remove": "Delete saved copy",
+		"removeTitle": "Delete this saved copy?",
+		"removeDescription": "This removes the local files from this device. The original album and chat stay unchanged.",
+		"removeFailed": "Couldn’t delete saved copy"
+	},
 	"album": {
 		"download": "Download album",
 		"downloadFailed": "Couldn’t download album",
